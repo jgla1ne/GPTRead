@@ -1,0 +1,283 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-06-21",
+  "description": "SBOM stub: pinned runtime images used by AIPlatformAutomation scripts. Images with digestPinned:true are immutably locked. Images with digestPinned:false are version-tagged (semver) but not digest-locked -- upgrade as part of scheduled dependency review.",
+  "images": [
+    {
+      "service": "postgres",
+      "image": "pgvector/pgvector:pg15",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "redis",
+      "image": "redis:7-alpine",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "redis-exporter",
+      "image": "oliver006/redis_exporter:v1.86.0",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "mongo",
+      "image": "mongo:7",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "mongodb-exporter",
+      "image": "percona/mongodb_exporter:0.40",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "ollama",
+      "image": "ollama/ollama:0.30.7",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "postgres-exporter",
+      "image": "prometheuscommunity/postgres-exporter:v0.19.1",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "litellm",
+      "image": "ghcr.io/berriai/litellm",
+      "pinned": true,
+      "digest": "sha256:c98c9395c56a35b7abacff8269d43ff99aabacb62bbf42a04cc1514fcb9bde4a",
+      "digestPinned": true
+    },
+    {
+      "service": "open-webui",
+      "image": "ghcr.io/open-webui/open-webui:v0.9.6",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "librechat",
+      "image": "ghcr.io/danny-avila/librechat:v0.8.1",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "librechat-rag-api",
+      "image": "registry.librechat.ai/danny-avila/librechat-rag-api-dev-lite",
+      "pinned": true,
+      "digest": "sha256:10cfc343db75a14eef7032323cec4e1c0180cfce4ee4dae697d49a022fbcb691",
+      "digestPinned": true
+    },
+    {
+      "service": "openclaw",
+      "image": "alpine/openclaw",
+      "pinned": true,
+      "digest": "sha256:c440a75f5580acb135409068f39ca701a5ca10fb9892cd9473a60ba0669cc0dc",
+      "digestPinned": true,
+      "note": "pinned Phase 2 (2026-06-21); previously used :latest"
+    },
+    {
+      "service": "hermes",
+      "image": "nousresearch/hermes-agent",
+      "pinned": true,
+      "digest": "sha256:38c072b90b880b52e73293bad2b7232b26a7dbd37d89d5f45446d596b0a9eb7d",
+      "digestPinned": true
+    },
+    {
+      "service": "qdrant",
+      "image": "qdrant/qdrant:v1.18.2",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "n8n",
+      "image": "n8nio/n8n:1.123.59",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "flowise",
+      "image": "flowiseai/flowise:3.1.2",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "dify-web",
+      "image": "langgenius/dify-web:1.14.2",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "dify-api",
+      "image": "langgenius/dify-api:1.14.2",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "authentik",
+      "image": "ghcr.io/goauthentik/server:2026.5.3",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "signal-cli-rest-api",
+      "image": "bbernhard/signal-cli-rest-api:0.100",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "searxng",
+      "image": "searxng/searxng",
+      "pinned": true,
+      "digest": "sha256:2008614c3dfba2baf7971503a8680a9799c59b144a3d9675b5f985d68917472b",
+      "digestPinned": true
+    },
+    {
+      "service": "bifrost",
+      "image": "maximhq/bifrost:v1.5.12",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "caddy",
+      "image": "caddy:2-alpine",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "nginx-proxy-manager",
+      "image": "jc21/nginx-proxy-manager:2.15.1",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "rclone",
+      "image": "rclone/rclone:1.74.3",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "weaviate",
+      "image": "semitechnologies/weaviate:1.36.17",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "chromadb",
+      "image": "chromadb/chroma:1.5.9",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "etcd",
+      "image": "quay.io/coreos/etcd:v3.5.5",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "minio",
+      "image": "minio/minio:RELEASE.2025-07-23T15-54-02Z",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "milvus",
+      "image": "milvusdb/milvus:v2.4.0",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "anythingllm",
+      "image": "mintplexlabs/anythingllm",
+      "pinned": true,
+      "digest": "sha256:843a8bf118f112a0f4d095a4a8a2bd37809edf6d504be50b12b0ff3342c0c041",
+      "digestPinned": true
+    },
+    {
+      "service": "zep",
+      "image": "ghcr.io/getzep/zep:v0.4.3",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "letta",
+      "image": "letta/letta:0.16.8",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "grafana",
+      "image": "grafana/grafana:13.0.2",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "prometheus",
+      "image": "prom/prometheus:v3.12.0",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "cadvisor",
+      "image": "gcr.io/cadvisor/cadvisor:v0.55.1",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    },
+    {
+      "service": "plane-backend",
+      "image": "makeplane/plane-backend:stable",
+      "pinned": false,
+      "digest": null,
+      "digestPinned": false,
+      "note": "vendor uses :stable rolling tag; upgrade to versioned tag tracked in supply-chain backlog"
+    },
+    {
+      "service": "plane-frontend",
+      "image": "makeplane/plane-frontend:stable",
+      "pinned": false,
+      "digest": null,
+      "digestPinned": false,
+      "note": "vendor uses :stable rolling tag; upgrade to versioned tag tracked in supply-chain backlog"
+    },
+    {
+      "service": "code-server",
+      "image": "codercom/code-server:4.125.0",
+      "pinned": true,
+      "digest": null,
+      "digestPinned": false
+    }
+  ]
+}

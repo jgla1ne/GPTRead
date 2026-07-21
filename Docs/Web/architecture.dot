@@ -1,0 +1,462 @@
+// Datasquiz AI Platform — Complete Architecture
+// Render: dot -Tsvg docs/architecture.dot -o docs/architecture.svg
+//         or paste at https://dreampuf.github.io/GraphvizOnline/
+//
+// Last updated: 2026-06-13 (ARCH-API-REFACTOR-01 complete — routes/*.js modular API)
+// Servers: ai.datasquiz.com (control plane, T2.micro)
+//          ai.datasquiz.net  (G5 — HIGH tier · target primary · NOT YET DEPLOYED)
+//          ai2.datasquiz.net (G4dn.xlarge — MEDIUM tier · active)
+//          ai3.datasquiz.net (T3.large — LOW tier · active)
+//          live shared-tenancy default node: ai3.datasquiz.net (datasquiz) — switched 2026-06-06 after ai2 OOM crash; ai3 sole active node
+// B2B: ai.datasquiz.com — enterprise tenants, dedicated/shared AI stacks
+// B2C: apps.datasquiz.com — consumer app marketplace, individual subscriptions
+// Covers: control plane · API surface · GPU compute pool (3-tier: High/Medium/Low) ·
+//         HTTP proxy · LiteLLM routing + external provider fallback ·
+//         X-Preferred-Model / X-Model-Tier gateway routing headers ·
+//         per-app preview endpoint (ARCH-APP-02) · per-app quota (ARCH-APP-03) ·
+//         generation queue (ARCH-APP-06) · per-app quota-grant (admin) ·
+//         GET /shared/:asset APP-FRAME shared runtime (APP-FRAME-01/02/03) ·
+//         web/chat · agent stack · automation · monitoring · quota enforcement ·
+//         super-tenant pool + round-robin · shared tenant · apps tenant · licensing
+
+digraph DataSquizPlatform {
+
+  graph [
+    fontname  = "Helvetica Neue,Helvetica,Arial,sans-serif"
+    fontsize  = 11
+    bgcolor   = "#f8fafc"
+    pad       = 0.8
+    rankdir   = LR
+    splines   = spline
+    nodesep   = 0.42
+    ranksep   = 1.4
+    label     = "Datasquiz AI Platform — Architecture (2026-06-13)"
+    labelloc  = t
+    labeljust = c
+  ]
+
+  node [fontname="Helvetica Neue,Helvetica,Arial,sans-serif" fontsize=10 style="rounded,filled" margin="0.13,0.08"]
+  edge [fontname="Helvetica Neue,Helvetica,Arial,sans-serif" fontsize=8 penwidth=1.1]
+
+  // ═══════════════════════════════════════════════
+  //  EXTERNAL ACTORS
+  // ═══════════════════════════════════════════════
+
+  subgraph cluster_actors {
+    label="External Actors" style=dashed color="#94a3b8" fontcolor="#475569"
+
+    AppBuyer   [label="App Buyer  (B2C consumer)\napps.datasquiz.com\nindividual subscription"           shape=oval fillcolor="#e0f2fe" color="#0284c7"]
+    AICust     [label="AI Customer  (B2B enterprise)\nai.datasquiz.com\nteam · dedicated AI stack"       shape=oval fillcolor="#dbeafe" color="#1d4ed8"]
+    Operator   [label="Operator\n/manage"                                                                shape=oval fillcolor="#fef3c7" color="#b45309"]
+    AppTenant  [label="App Tenant  (B2C)\n{tenant}.apps.datasquiz.net\nJon · Sarah · ..."               shape=oval fillcolor="#e0f2fe" color="#0284c7"]
+    SharedUser [label="Shared Tenant  (B2B SMB)\n{tenant}.ai.datasquiz.net"                             shape=oval fillcolor="#dcfce7" color="#16a34a"]
+  }
+
+  // ═══════════════════════════════════════════════
+  //  EXTERNAL LLM PROVIDERS  (fallback / cost-routing)
+  // ═══════════════════════════════════════════════
+
+  subgraph cluster_ext_llm {
+    label="External LLM Providers  ⊗ FALLBACK ONLY — used when AI pool unavailable\n(LiteLLM fallback_model_list · ARCH-AI-01 · Apps standalone · ARCH-WEB-04)"
+    style=filled fillcolor="#fefce8" color="#ca8a04" fontcolor="#713f12"
+
+    ExtOpenAI    [label="OpenAI API\ngpt-4o · gpt-4o-mini\n(OPENAI_API_KEY)" shape=box3d fillcolor="#fef9c3" color="#ca8a04"]
+    ExtAnthropic [label="Anthropic / Claude API\nclaude-sonnet-4-6\n(ANTHROPIC_API_KEY)" shape=box3d fillcolor="#fef9c3" color="#ca8a04"]
+    ExtGroq      [label="Groq API\nllama-3.3-70b-versatile\n(LITELLM_GROQ_KEY)" shape=box3d fillcolor="#fef9c3" color="#ca8a04"]
+    ExtGemini    [label="Gemini API\ngemini-1.5-flash\n(LITELLM_GEMINI_KEY)" shape=box3d fillcolor="#fef9c3" color="#ca8a04"]
+    ExtOther     [label="OpenRouter / Mistral\nDeepSeek / Together\n(LITELLM_OPENROUTER_KEY)" shape=box3d fillcolor="#fef9c3" color="#ca8a04" style="dashed,rounded,filled"]
+  }
+
+  // ═══════════════════════════════════════════════
+  //  CONTROL PLANE  —  ai.datasquiz.com  (T2.micro)
+  // ═══════════════════════════════════════════════
+
+  subgraph cluster_cp {
+    label="ai.datasquiz.com  (Control Plane — T2.micro)" style=filled fillcolor="#f0fdf4" color="#16a34a" fontcolor="#166534"
+
+    WebCaddy [label="Caddy\nTLS :443 / :80\nHTTPS termination" shape=box fillcolor="#d1fae5" color="#16a34a"]
+
+    subgraph cluster_api {
+      label="API Surface  (routes/*.js via create-app.js assembler · ~250 handlers)" style=filled fillcolor="#dcfce7" color="#16a34a"
+
+      API_Modules [label="Route modules  (ARCH-API-REFACTOR-01)\n─────────────────────\npublic-and-internal.js  (~40 public/internal)\nadmin-infrastructure.js (~45 infra nodes)\nadmin-tenants.js        (~58 tenant admin)\nadmin-system.js         (~42 server/system)\ntenant-portal.js        (~43 self-service)\ntenant-api-gateway.js   (~14 Gate-12 v1)\napps-gateway.js         (4 Apps v1)\nlib/ai-gateway-core.js  (shared LiteLLM routing)" shape=note fillcolor="#bbf7d0" color="#16a34a"]
+
+      API_Public [label="routes/public-and-internal.js\nPublic / Auth / Internal\n─────────────────────\nPOST /api/register\nPOST /api/verify-email\nPOST /api/pay  ·  /api/payment/*\nGET  /api/public/infrastructure/nodes\nPOST /api/shopfront/*\nGET  /api/bootstrap  ·  /health" shape=note fillcolor="#bbf7d0" color="#16a34a"]
+
+      API_Tenant [label="routes/tenant-portal.js\nTenant Self-Service  /api/tenant/:id/\n─────────────────────\nGET  summary · plan · quota · policy\nPOST templates/:id/deploy  (start job)\nPOST validate-credentials\nPOST actions  ·  services/:key/action\nGET  billing/*  ·  invoices/*  ·  api-keys\nPOST managed-jobs/:id/approve  (IS_SERVER_ADMIN)\nGET  managed-tenants/:child/* stream/output\nPOST run-tests-all  (Script 4 rerun)" shape=note fillcolor="#bbf7d0" color="#16a34a"]
+
+      API_GW [label="routes/tenant-api-gateway.js\nCorporate API Gateway  /api/tenant/:id/v1/\n─────────────────────\nPOST v1/chat/completions  → LiteLLM\nGET  v1/models  ·  v1/health  ·  v1/spend\nPOST v1/agents/:agentId/chat  → Letta\nPOST v1/knowledge/:col/search  → Qdrant\nPOST v1/workflows/:id/run  → N8N\nPOST v1/methods/:id  (orchestrated pipeline)\nGET  openapi.json  (per-tenant branded spec)" shape=note fillcolor="#bbf7d0" color="#16a34a"]
+
+      API_Admin [label="routes/admin-*.js\nOperator Admin  /api/admin/\n─────────────────────\nadmin-tenants: tenants/* jobs/approve billing\nadmin-infrastructure: deployment-engine nodes/*\nadmin-system: server/control-plane/credentials\nGET  platform-activity  ·  routing-history\nPOST nodes/sync-scripts  (fan-out git-pull)" shape=note fillcolor="#bbf7d0" color="#16a34a"]
+
+      API_Bridge [label="routes/public-and-internal.js + create-app.js\nBridge / Internal  Callbacks\n─────────────────────\nPOST /api/platform-bridge/jobs/:id/callback\nPOST /api/deployment-engine/nodes/:id/heartbeat  (create-app)\nPOST /api/deployment-router/jobs\nPOST /api/internal/quota/exceeded\nPOST /api/internal/quota/reinstated\nGET  /manage  ·  /dashboard  ·  /tenant/:id/dashboard" shape=note fillcolor="#bbf7d0" color="#16a34a"]
+    }
+
+    WebApp [label="Datasquiz_Web_AI  Node.js :3000\n──────────────────────────────\ncreate-app.js assembler (~1750 lines)\nShopfront · /manage · bootstrap · HTML routes\n8 route modules + lib/ai-gateway-core.js\nDeployment lifecycle orchestration\nTenant registration · Stripe billing\nRBAC: viewer→operator→approver→admin→superadmin\nPlatform Activity Log  (logOp → DB async)\nPlane sync  scripts/plane-sync.js  (on Script 4 fail)" shape=box fillcolor="#bbf7d0" color="#15803d"]
+
+    subgraph cluster_cp_db {
+      label="PostgreSQL  /mnt/portal/control-plane-db  (42 tables)" style=filled fillcolor="#dcfce7" color="#15803d"
+
+      CPDB_tenants [label="tenants  ·  users  ·  organizations\ncontrol_sessions  ·  admin_roles" shape=cylinder fillcolor="#bbf7d0" color="#15803d"]
+      CPDB_deploy  [label="deployment_jobs  ·  deployment_nodes\nplatform_super_admins  ·  node_invite_tokens\ndeployment_events  ·  deployment_test_reports" shape=cylinder fillcolor="#bbf7d0" color="#15803d"]
+      CPDB_billing [label="subscriptions  ·  payments  ·  invoices\npackages  ·  tenant_quota_policies\ntenant_usage_snapshots" shape=cylinder fillcolor="#bbf7d0" color="#15803d"]
+      CPDB_ops     [label="platform_activity_log  ·  audit_log\n(ai_route_success / ai_route_failed)\nsecurity_incidents  ·  monitoring_events\ntenant_api_keys  ·  tenant_webhooks" shape=cylinder fillcolor="#bbf7d0" color="#15803d"]
+    }
+
+    subgraph cluster_quota {
+      label="Quota Enforcement" style=filled fillcolor="#fef2f2" color="#dc2626"
+
+      QuotaCheck [label="assertQuotaHeadroom()\n──────────────────\nCalled before every deploy/ingest job\nChecks: storage_gb · proxy_requests_per_min\ngpu_hours_monthly · ollama_monthly_tokens\nThrows on exceeded → job blocked" shape=diamond fillcolor="#fee2e2" color="#dc2626"]
+      NodeActive [label="nodeIsActive guard  (bridge pre-flight)\nbilling suspended → 403\nstorageReady: Docker+containerd on /mnt/ → 503" shape=diamond fillcolor="#fee2e2" color="#dc2626"]
+      QuotaCB    [label="POST /api/internal/quota/exceeded\nPOST /api/internal/quota/reinstated\nBearer PLATFORM_CALLBACK_TOKEN" shape=note fillcolor="#fee2e2" color="#dc2626"]
+    }
+
+    WebBridge [label="datasquiz-platform-bridge  :8787  (systemd)\n──────────────────────────────\nDispatch deploy jobs → remote AI node bridges\nHeartbeat receiver  (validates dqn1_ Bearer)\ngit-pull AIPlatformAutomation  (all active nodes)\ncontrol_plane_rebuild_web  ·  control_plane_update_web" shape=box fillcolor="#86efac" color="#166534"]
+
+    WebCaddy -> WebApp [label="proxy"]
+    WebApp -> API_Modules [style=dotted color="#16a34a"]
+    WebApp -> API_Public [style=dotted color="#16a34a"]
+    WebApp -> API_Tenant [style=dotted color="#16a34a"]
+    WebApp -> API_GW    [style=dotted color="#16a34a"]
+    WebApp -> API_Admin  [style=dotted color="#16a34a"]
+    WebApp -> API_Bridge [style=dotted color="#16a34a"]
+    WebApp -> CPDB_tenants [color="#166634"]
+    WebApp -> CPDB_deploy  [color="#166634"]
+    WebApp -> CPDB_billing [color="#166634"]
+    WebApp -> CPDB_ops     [color="#166634"]
+    WebApp -> QuotaCheck   [label="before dispatch" color="#dc2626" style=dashed]
+    QuotaCheck -> CPDB_billing [label="reads policy\n+ snapshots" color="#dc2626" style=dotted]
+    WebApp -> WebBridge    [label="dispatch jobs\n+ rebuild trigger" color="#166634" style=dashed]
+    WebBridge -> CPDB_deploy [label="update status" color="#166634" style=dotted]
+  }
+
+  // ═══════════════════════════════════════════════
+  //  APPS MARKETPLACE  —  apps.datasquiz.com
+  // ═══════════════════════════════════════════════
+
+  subgraph cluster_apps {
+    label="apps.datasquiz.com  (Apps Marketplace)" style=filled fillcolor="#eff6ff" color="#2563eb" fontcolor="#1d4ed8"
+
+    AppCaddy   [label="Caddy  :443\nWildcard TLS  *.apps.datasquiz.net\nSubdomain routing per tenant" shape=box fillcolor="#dbeafe" color="#2563eb"]
+    AppsApp    [label="Datasquiz_Apps_AI  Docker :4177  (B2C marketplace)\n──────────────────────────────\nShopfront · /manage · App catalog (27+ apps)\nTenant portal  {tenant}.apps.datasquiz.net  (Jon · Sarah · ...)\nPOST /api/stories  — AI generation (gateway-first)\nPOST /api/preview/:appSlug  — pre-purchase preview (ARCH-APP-02)\n  per-app model hint: X-Preferred-Model / X-Model-Tier\n  per-app quota: 402 on exhaustion (ARCH-APP-03)\nGET  /shared/:asset  — APP-FRAME shared runtime (APP-FRAME-02/03)\n  safeInside() path guard · served from APPSPlatformAutomation/shared/\nGET  /api/manage/generation-queue  ·  POST …/:jobId/retry  (ARCH-APP-06)\nCatalog refresh  POST /api/manage/catalog/refresh\nPOST /api/manage/tenants/:id/quota-grant  (admin)" shape=box fillcolor="#bfdbfe" color="#1d4ed8"]
+    AppsPortal [label="/mnt/portal\ntenant data · state\napp install records" shape=cylinder fillcolor="#93c5fd" color="#1d4ed8"]
+    AppsEBS    [label="/mnt/apps\nAPPSPlatformAutomation\n27+ apps · catalog\npackage.json per app" shape=cylinder fillcolor="#93c5fd" color="#1d4ed8"]
+
+    SharedFramework [label="Shared App Framework  (APP-FRAME-01/02/03)\n──────────────────────────────\nserved via GET /shared/:asset on AppsApp\n  voice.js           → DatasquizVoice  (TTS · STT · graceful degradation)\n  visuals.js         → DatasquizVisuals  (confetti · shake · bounce-in)\n  personalization.js → DatasquizPersonalization  (audience sizing by targetAudience)\n  base.css           → shared design system  (tokens · components · .ds-challenge-card)\n  shell.js           → DatasquizShell  (nav · greet · updateVoiceUI)\nManifest enforcement  (APP-FRAME-01  — datasquiz-app.json fields):\n  targetAudience · enableVoice · enableVisuals · voicePersonality · ageRange\nCI enforcement  (validate-apps.yml):\n  enableVoice=true → must import voice.js (no defer)\n  enableVisuals=true → must import visuals.js\n  no defer on shared modules\nLive: https://apps.datasquiz.com/shared/*.js  (2026-06-05)" shape=note fillcolor="#dbeafe" color="#1d4ed8"]
+    AppsBridge [label="datasquiz-platform-bridge  :8787  (systemd)\nHeartbeat → control plane  (dqn1_ Bearer)\nReceives: git-pull · admin jobs" shape=box fillcolor="#60a5fa" color="#1e40af"]
+    AppsTimer  [label="app-heartbeat.timer  (systemd)\ntriggers AppsBridge every 60s" shape=box fillcolor="#dbeafe" color="#2563eb"]
+
+    // Apps tenant consumer example
+    subgraph cluster_apps_tenant {
+      label="Apps Tenant  (consumer example)" style=filled fillcolor="#dbeafe" color="#2563eb"
+
+      ATExample [label="{storeco}.apps.datasquiz.net\n──────────────────────────────\nApp Tenant portal\nBrowse catalog · manage subscriptions\nGenerate story / content via API" shape=box fillcolor="#bfdbfe" color="#2563eb"]
+      ATNote    [label="Story generation flow:\nTarget: apps server → Web /api/apps/v1 gateway\n→ active heartbeat AI pool → node LiteLLM\nGateway returns safe datasquizRoute metadata\nDirect ProxyLLM keys remain migration fallback" shape=note fillcolor="#dbeafe" color="#2563eb"]
+    }
+
+    AppCaddy -> AppsApp    [label="proxy"]
+    AppsApp  -> AppsPortal [label="read/write"]
+    AppsApp  -> AppsEBS    [label="catalog git pull\n(deploy key)"]
+    AppsApp  -> SharedFramework [label="GET /shared/*\nserves assets" color="#2563eb" style=dotted]
+    AppsEBS  -> SharedFramework [label="source:\nAPPSPlatformAutomation/shared/" style=dotted color="#2563eb"]
+    AppsBridge -> AppsPortal [style=dotted]
+    AppsTimer  -> AppsBridge [label="trigger 60s"]
+    AppCaddy  -> ATExample  [label="wildcard\nrouting" style=dashed]
+    ATExample -> AppsApp   [label="API calls" color="#2563eb" style=dashed]
+  }
+
+  // ═══════════════════════════════════════════════
+  //  GITHUB  —  4 repos + CI workflows
+  // ═══════════════════════════════════════════════
+
+  subgraph cluster_gh {
+    label="GitHub  (ds-jglaine org)" style=filled fillcolor="#f1f5f9" color="#475569" fontcolor="#334155"
+
+    RepoWeb  [label="Datasquiz_Web_AI\ncontrol plane code" shape=box3d fillcolor="#e2e8f0"]
+    RepoAI   [label="AIPlatformAutomation\nScripts 0–6 · bridge\ndeploy · wipe · health · tests T0-T76" shape=box3d fillcolor="#e2e8f0"]
+    RepoApps [label="Datasquiz_Apps_AI\nmarketplace runtime" shape=box3d fillcolor="#e2e8f0"]
+    RepoAPPS [label="APPSPlatformAutomation\n27+ apps · catalog" shape=box3d fillcolor="#e2e8f0"]
+
+    RepoDocWF [label="render-diagrams.yml  (all repos)\non DOT source push\nGraphviz renders docs/*.svg\nbot commits generated diagrams" shape=note fillcolor="#cbd5e1"]
+    RepoAIWF  [label="sync-ai-node.yml  (on push → main)\nCONTROL_PLANE_URL · CONTROL_PLANE_AUTH_KEY\n→ POST /api/admin/nodes/sync-scripts\nfans git-pull to ALL active nodes in parallel" shape=note fillcolor="#cbd5e1"]
+    RepoAPPSWF [label="catalog-refresh.yml  (on push → main)\nCATALOG_REFRESH_SECRET\n→ POST /api/manage/catalog/refresh\napps server rescans apps/*/package.json" shape=note fillcolor="#cbd5e1"]
+
+    RepoWeb  -> RepoDocWF [arrowhead=none style=dotted]
+    RepoApps -> RepoDocWF [arrowhead=none style=dotted]
+    RepoAPPS -> RepoDocWF [arrowhead=none style=dotted]
+    RepoAI   -> RepoDocWF [arrowhead=none style=dotted]
+    RepoAI   -> RepoAIWF   [arrowhead=none style=dotted]
+    RepoAPPS -> RepoAPPSWF [arrowhead=none style=dotted]
+  }
+
+  // ═══════════════════════════════════════════════
+  //  GPU COMPUTE POOL  (super-admin shared stack · round-robin)
+//  Current live pool (2026-07-18): ai3.datasquiz.net T3 (tenant=ai3, ★ isDefault=TRUE, actively
+//                     used all session -- live shared-tenant rehearsal deploy proven end to end)
+//                     ai2.datasquiz.net G4dn (tenant=ai2, STOPPED for cost -- power-on is next
+//                     step in the operator's sequence, not a wipe target)
+//  Historical/target pool: ai.datasquiz.net G5 (flagship) -- not yet provisioned, last in sequence
+  //  Each node: own EBS · own platform.conf · own containers · own tenant_id
+  // ═══════════════════════════════════════════════
+
+  subgraph cluster_pool {
+    label="GPU Compute Pool  —  Three-Tier Architecture (updated 2026-07-18)\n────────────────────────────────────────────────────────────────────\nHIGH  ai.datasquiz.net   G5 (A10G GPU)   — Deepseek 70B + Gemma 60B   [NOT YET PROVISIONED — flagship node, powered on last in sequence]\nMED   ai2.datasquiz.net  G4dn.xlarge     — Gemma 15B + Deepseek R1    [STOPPED for cost — power-on is next step in sequence, per operator; NOT a wipe target]\nLOW   ai3.datasquiz.net  T3.large        — real, healthy, actively used all session 2026-07-18 (live shared-tenant rehearsal deploy proven end to end) [★ DEFAULT · T76 PASS] — BUT platform_super_admins.lastHeartbeatAt intermittently shows null despite the bridge being alive; root cause not fully pinned, see AI3-HEARTBEAT-INTERMITTENT-01 in TODO.md\n────────────────────────────────────────────────────────────────────\nRouting: X-Preferred-Model (exact tag) · X-Model-Tier (high/medium/low) · round-robin fallback\nShared registration: requires explicit placement default + live heartbeat\nApps pool: active routable nodes; does not use shared-tenancy default as routing order\nPower-on sequence (operator, 2026-07-18): ai2 next, then ai.datasquiz.net (flagship)"
+    style=filled fillcolor="#f5f3ff" color="#5b21b6" fontcolor="#3b0764"
+
+    // ─── AI NODE 1: ai.datasquiz.net (G5 · PRIMARY · Full Detail) ───────
+
+    subgraph cluster_ai1 {
+      label="ai.datasquiz.net  (G5 — HIGH tier · primary 'Linked A' · NOT YET DEPLOYED — DEPLOY-01)\nTarget models: deepseek-r1:70b · gemma2:27b (70B/60B class)" style=filled fillcolor="#faf5ff" color="#7c3aed" fontcolor="#4c1d95"
+
+      AICaddy1  [label="Caddy  :443 / :80\n──────────────────────────────\nWildcard TLS  *.ai.datasquiz.net\nlitellm.*:4000  openwebui.*:8080\nlibrechat.*:3080  anythingllm.*:3001\nn8n.*:5678  flowise.*:3000  dify.*:3000\nhermes.*:9119  hermes-api.*:8642\ngrafana.*:3002  plane.*:8200\nauth.*:9000\n/manage → redirect → control plane" shape=box fillcolor="#ede9fe" color="#7c3aed"]
+
+      AIBridge1 [label="platform-bridge  :8787\n──────────────────────────────\nEndpoints:\n  POST /v1/control-plane/jobs  (dispatch)\n  GET  /v1/node/kpi  ·  /v1/node/gpu-runtime-probe\n  GET  /v1/node/disks  ·  /v1/node/system\n  POST /v1/control-plane/admin/setup-agent\n  POST /v1/node/git-pull\n  GET  /v1/control-plane/jobs/:id/output\nScripts 1→2→3→4  (EBS·compose·health·T0-T76 tests)\nHeartbeat → ai.datasquiz.com  every 60s  (dqn1_)" shape=box fillcolor="#ddd6fe" color="#6d28d9"]
+
+      subgraph cluster_llm1 {
+        label="LLM Gateway  (ai-datasquiz-*  shared infra)" style=filled fillcolor="#fdf4ff" color="#a855f7"
+
+        LiteLLM1 [label="LiteLLM  :4000  (UI :3000)\n──────────────────────────────\nOpenAI-compatible proxy\nRouting: cost-based-routing\nPriority: [1]Ollama→[2]Groq→[3]Anthropic→[4]OpenAI\nMaster key auth  LITELLM_MASTER_KEY\nCost tracking + request logging\nPostgres DB backend  (litellm schema)\nT4: /health/liveliness + /v1/models  ·  T70: live call  ·  T76: E2E" shape=box fillcolor="#f3e8ff" color="#9333ea"]
+
+        Ollama1  [label="Ollama  :11434\n──────────────────────────────\nLocal GPU inference  (NVIDIA G5 — A10G)\nTarget models: deepseek-r1:70b  gemma2:27b\n(HIGH tier — 70B class models)\nAUTO_DOWNLOAD=true  GPU_LAYERS=auto" shape=box fillcolor="#f3e8ff" color="#9333ea"]
+
+        LiteLLM1 -> Ollama1 [label="[1] primary\nlocal GPU" color="#9333ea" penwidth=2]
+        LiteLLM1 -> ExtGroq      [label="[2] fast/cheap" color="#ca8a04" style=dashed]
+        LiteLLM1 -> ExtAnthropic [label="[3] fallback" color="#ca8a04" style=dashed]
+        LiteLLM1 -> ExtOpenAI    [label="[4] fallback" color="#ca8a04" style=dashed]
+        LiteLLM1 -> ExtOther     [label="[5] configurable" color="#ca8a04" style=dashed]
+      }
+
+      subgraph cluster_rag1 {
+        label="Vector · RAG · Memory  (ai-datasquiz-*)" style=filled fillcolor="#ecfdf5" color="#059669"
+
+        Qdrant1  [label="Qdrant  :6333\nVector DB  (QDRANT_API_KEY)\nCollections:\n  ingestion ← rclone\n  workspace ← AnythingLLM\nT63: host + container-to-container\nT75: vector count > 0" shape=box fillcolor="#d1fae5" color="#059669"]
+        Rclone1  [label="rclone  (ai-datasquiz-rclone)\nGDrive / Azure sync  every 360min\nService account JSON\n→ embed → Qdrant ingestion" shape=box fillcolor="#d1fae5" color="#059669"]
+        Zep1     [label="Zep  :8000\nConversation memory\ngraph + vector search" shape=box fillcolor="#d1fae5" color="#059669"]
+        Letta1   [label="Letta  :8283\nAgent framework\nlong-term memory · tool use" shape=box fillcolor="#d1fae5" color="#059669"]
+
+        Rclone1 -> Qdrant1  [label="embed → upsert\ningestion" color="#059669"]
+        Letta1  -> LiteLLM1 [label="agent LLM" color="#059669" style=dashed]
+      }
+
+      subgraph cluster_chat1 {
+        label="Web · Chat  (per-tenant isolated)" style=filled fillcolor="#fff7ed" color="#ea580c"
+
+        OpenWebUI1   [label="OpenWebUI  :8080\n→ LiteLLM :4000  (OPENAI_API_BASE)\nRAG via Qdrant ingestion\nT73: check_with_heal" shape=box fillcolor="#fed7aa" color="#ea580c"]
+        LibreChat1   [label="LibreChat  :3080\n→ LiteLLM  (librechat.yaml)\nMongoDB sidecar\nT64: endpoint present" shape=box fillcolor="#fed7aa" color="#ea580c"]
+        AnythingLLM1 [label="AnythingLLM  :3001\n→ LiteLLM + Qdrant workspace\nDocument upload + embed\nT63: Qdrant reachable" shape=box fillcolor="#fed7aa" color="#ea580c"]
+
+        OpenWebUI1   -> LiteLLM1 [label="completions" color="#ea580c"]
+        LibreChat1   -> LiteLLM1 [label="completions" color="#ea580c"]
+        AnythingLLM1 -> LiteLLM1 [label="completions" color="#ea580c"]
+        AnythingLLM1 -> Qdrant1  [label="workspace\nindex" color="#059669" style=dashed]
+      }
+
+      subgraph cluster_agent1 {
+        label="Agent Stack  (Hermes · OpenClaw · Bots)" style=filled fillcolor="#fdf2f8" color="#db2777"
+
+        Hermes1   [label="Hermes  :8642 (API)  :9119 (dashboard)\nAgent orchestrator / message router\nconfig.yaml: provider=custom, LiteLLM base_url\nHERMES_MODE=shared_infra\nT65: check_with_heal (rewrite config + restart)" shape=box fillcolor="#fce7f3" color="#db2777"]
+        OpenClaw1 [label="OpenClaw  :18789\nMulti-channel worker\nTelegram · Discord · Signal · Web\nHERMES_URL=http://ai-datasquiz-hermes:8642\nT71: workers + no EACCES\nT74: startup channel heartbeat\nsentinel includes channel + UTC timestamp" shape=box fillcolor="#fce7f3" color="#db2777"]
+        SignalBot1 [label="SignalBot  :8080  (SSE proxy)\n/v1/events  /api/v1/events\nRequires: one-time phone QR link" shape=box fillcolor="#fce7f3" color="#db2777"]
+        TgBot1    [label="Telegram Bot\napi.telegram.org\nT66: identity + channel heartbeat\n(T2.micro can't reach Telegram — expected)" shape=box fillcolor="#fce7f3" color="#db2777"]
+        DcBot1    [label="Discord Bot\nMTQ... base64 token\nT67: users/@me + heartbeat" shape=box fillcolor="#fce7f3" color="#db2777"]
+
+        Hermes1   -> LiteLLM1  [label="LLM inference" color="#9333ea"]
+        OpenClaw1 -> Hermes1   [label="inbound msgs" color="#db2777"]
+        OpenClaw1 -> TgBot1    [label="telegram" color="#db2777" style=dashed]
+        OpenClaw1 -> DcBot1    [label="discord" color="#db2777" style=dashed]
+        OpenClaw1 -> SignalBot1 [label="signal SSE" color="#db2777" style=dashed]
+      }
+
+      subgraph cluster_auto1 {
+        label="Automation Stack" style=filled fillcolor="#f0f9ff" color="#0284c7"
+
+        N8N1    [label="N8N  :5678\nWorkflow automation\nBasic Auth (T68)\n→ LiteLLM AI nodes" shape=box fillcolor="#e0f2fe" color="#0284c7"]
+        Flowise1 [label="Flowise  :3000\nVisual LLM workflows\n→ LiteLLM chains" shape=box fillcolor="#e0f2fe" color="#0284c7"]
+        Dify1   [label="Dify  :3000\nLLM app builder\nT69: /v1/info health" shape=box fillcolor="#e0f2fe" color="#0284c7"]
+
+        N8N1    -> LiteLLM1 [label="AI nodes" color="#0284c7" style=dashed]
+        Flowise1 -> LiteLLM1 [label="chains" color="#0284c7" style=dashed]
+        Dify1   -> LiteLLM1 [label="model" color="#0284c7" style=dashed]
+      }
+
+      subgraph cluster_mon1 {
+        label="Monitoring Stack" style=filled fillcolor="#f8fafc" color="#64748b"
+
+        Prometheus1 [label="Prometheus  :9090\nScrapes: services · cAdvisor\nRetention: 15d" shape=box fillcolor="#e2e8f0" color="#64748b"]
+        Grafana1    [label="Grafana  :3002\nDashboards: containers · LiteLLM\ncost · GPU · service health" shape=box fillcolor="#e2e8f0" color="#64748b"]
+        CAdvisor1   [label="cAdvisor  :9338\nDocker container metrics\n(read-only /var/lib/docker)" shape=box fillcolor="#e2e8f0" color="#64748b"]
+
+        CAdvisor1   -> Prometheus1 [label="scrape" color="#64748b"]
+        Prometheus1 -> Grafana1    [label="datasource" color="#64748b"]
+      }
+
+      subgraph cluster_dev1 {
+        label="Dev · Tools · Search" style=filled fillcolor="#f0fdfa" color="#0d9488"
+
+        CodeServer1  [label="Code Server  :8080\nVS Code in browser\nCODE_SERVER_PASSWORD" shape=box fillcolor="#ccfbf1" color="#0d9488"]
+        ContinueDev1 [label="Continue.dev  (config.json)\nCONTINUE_API_BASE=\n  ai-datasquiz-litellm:4000\nT62: config.json present" shape=box fillcolor="#ccfbf1" color="#0d9488"]
+        Plane1       [label="Plane  :8200\nProject management\nFailed deploy → Plane issue\n(plane-sync.js)" shape=box fillcolor="#ccfbf1" color="#0d9488"]
+        SearXNG1     [label="SearXNG  :8888\nMeta search (private)\nOpenWebUI integration" shape=box fillcolor="#ccfbf1" color="#0d9488"]
+
+        ContinueDev1 -> LiteLLM1 [label="code\ncompletions" color="#0d9488" style=dashed]
+      }
+
+      Authentik1 [label="Authentik  :9000\nSSO / OIDC\n(enterprise plan)" shape=box fillcolor="#ede9fe" color="#7c3aed"]
+      AIPg1      [label="Postgres  (ai-datasquiz-postgres)\nLiteLLM DB · Zep memory\ntenant app data" shape=cylinder fillcolor="#ede9fe" color="#7c3aed"]
+      AIRedis1   [label="Redis  (ai-datasquiz-redis)\nN8N queue · session cache" shape=cylinder fillcolor="#ede9fe" color="#7c3aed"]
+      AIEBS1     [label="/mnt/datasquiz  (EBS 1 TB)\n──────────────────────────────\nDocker data-root  (containerd + Docker)\nOllama model weights\nAll service volumes  (bind mounts only)\nNO named Docker volumes" shape=cylinder fillcolor="#ede9fe" color="#7c3aed"]
+
+      AICaddy1 -> OpenWebUI1   [label=":8080" color="#ea580c"]
+      AICaddy1 -> LibreChat1   [label=":3080" color="#ea580c"]
+      AICaddy1 -> AnythingLLM1 [label=":3001" color="#ea580c"]
+      AICaddy1 -> LiteLLM1     [label=":4000" color="#7c3aed"]
+      AICaddy1 -> N8N1         [label=":5678" color="#0284c7"]
+      AICaddy1 -> Grafana1     [label=":3002" color="#64748b"]
+      AICaddy1 -> Hermes1      [label=":9119/:8642" color="#db2777"]
+      AICaddy1 -> Plane1       [label=":8200" color="#0d9488"]
+
+      LiteLLM1 -> AIPg1    [label="litellm\nDB" color="#7c3aed" style=dashed]
+      N8N1     -> AIRedis1  [label="queue" color="#0284c7" style=dashed]
+      Zep1     -> AIPg1     [label="memory" color="#059669" style=dashed]
+      LiteLLM1 -> AIEBS1    [style=dotted color="#7c3aed"]
+      Ollama1  -> AIEBS1    [label="weights" style=dotted color="#7c3aed"]
+      Qdrant1  -> AIEBS1    [style=dotted color="#7c3aed"]
+      AIBridge1 -> AIEBS1   [style=dotted color="#7c3aed"]
+    }
+
+    // ─── AI NODE 2: ai2.datasquiz.net (G4dn · main production node) ────
+
+    subgraph cluster_ai2 {
+      label="ai2.datasquiz.net  (G4dn.xlarge — MEDIUM tier · active)\ntenant_id='ai2' · DATA_DIR=/mnt/ai2 · containers ai-ai2-*\nModels: gemma2:latest (15B class) + deepseek-r1:latest (R1)"
+      style=filled fillcolor="#fdf4ff" color="#9333ea" fontcolor="#581c87"
+
+      AICaddy2  [label="Caddy  :443\nWildcard TLS  *.ai.datasquiz.net\nFull service routing  (same as ai1)" shape=box fillcolor="#f3e8ff" color="#9333ea"]
+      AIBridge2 [label="platform-bridge  :8787\nSame endpoints as ai1\nHeartbeat → ai.datasquiz.com  60s  (dqn1_)\nActive AI pool node\nNot shared-tenancy default live\nApps ProxyLLM target" shape=box fillcolor="#f3e8ff" color="#9333ea"]
+      LiteLLM2  [label="LiteLLM  :4000\n──────────────────────────────\ncost-based-routing\n[1] Ollama :11434  (G4dn GPU)\n[2] Groq  [3] Anthropic  [4] OpenAI\nShared infra: ai-ai2-litellm" shape=box fillcolor="#f3e8ff" color="#9333ea"]
+      Ollama2   [label="Ollama  :11434\nLocal GPU inference  (G4dn — T4 GPU)\nMEDIUM tier: gemma2:latest (15B) · deepseek-r1:latest" shape=box fillcolor="#f3e8ff" color="#9333ea"]
+      Stack2    [label="Full service stack:\nOpenWebUI · LibreChat · AnythingLLM\nHermes · OpenClaw · N8N · Flowise · Dify\nQdrant · rclone · Zep · Letta\nGrafana · Prometheus · cAdvisor\nCode Server · SearXNG · Plane" shape=note fillcolor="#faf5ff" color="#9333ea"]
+      AIEBS2    [label="/mnt/ai2  (EBS)\nDocker data-root · models · volumes\nSeparate physical server/EBS from ai3" shape=cylinder fillcolor="#f3e8ff" color="#9333ea"]
+
+      LiteLLM2 -> Ollama2    [label="[1] primary\nG4dn GPU" color="#9333ea" penwidth=2]
+      LiteLLM2 -> ExtAnthropic [label="fallback" color="#ca8a04" style=dashed]
+      LiteLLM2 -> ExtGroq     [label="fallback" color="#ca8a04" style=dashed]
+      AIBridge2 -> AIEBS2    [style=dotted]
+      LiteLLM2  -> AIEBS2    [style=dotted]
+    }
+
+    // ─── AI NODE 3: ai3.datasquiz.net (active secondary / fallback) ──
+    // INDEPENDENT tenant — tenant_id='datasquiz' (historical: original super-tenant relocated to ai3), own EBS, own containers
+    // Registered via full shopfront flow (same as ai2), NOT as sub-tenant of datasquiz
+
+    subgraph cluster_ai3 {
+      label="ai3.datasquiz.net  (T3.large — LOW tier · active)\ntenant_id='datasquiz' — INDEPENDENT: own EBS · own services · own platform.conf\nModels: deepseek-r1:1.5b (small/fast) · vision model (requiresVision support)\nApps pool available; shared packages require explicit placement default" style=filled fillcolor="#fff1f2" color="#e11d48" fontcolor="#9f1239"
+
+      AICaddy3  [label="Caddy  :443\n*.ai3.datasquiz.net\n(own wildcard TLS domain)" shape=box fillcolor="#fecdd3" color="#e11d48"]
+      AIBridge3 [label="platform-bridge  :8787\nHeartbeat → control plane  (dqn1_)\nJob dispatch receiver\ntenant_id='datasquiz'" shape=box fillcolor="#fecdd3" color="#e11d48"]
+      LiteLLM3  [label="LiteLLM  :4000\ncost-based-routing\nOllama (GPU) → external fallback" shape=box fillcolor="#fecdd3" color="#e11d48"]
+      Ollama3   [label="Ollama  :11434\nGPU inference  (T3.large — CPU-only)\nLOW tier: deepseek-r1:1.5b (fast/small)\nVision: moondream or llava:7b (requiresVision)" shape=box fillcolor="#fecdd3" color="#e11d48"]
+      Stack3    [label="Independent stack:\nOpenWebUI · LibreChat · AnythingLLM\nHermes · OpenClaw · Qdrant · N8N\nGrafana · Prometheus  etc.\nOwn containers/config/EBS" shape=note fillcolor="#ffe4e6" color="#e11d48"]
+      AIEBS3    [label="/mnt/ai3  (EBS — own device)\nDocker data-root · models\nAll volumes separate from ai2/datasquiz" shape=cylinder fillcolor="#fecdd3" color="#e11d48"]
+      AI3Reg    [label="Registration flow (same as any new node):\n1. Shopfront → rootDomain='ai3.datasquiz.net'\n   → CURRENT: tenant_id='datasquiz' (original super-tenant, bootstrapped here)\n   → REBUILD option: use new tenant_id='ai3' after full wipe\n2. Email verify → payment\n3. Dashboard Bootstrap tab → dqinv_ token\n4. Script 0 --bootstrap on GPU EC2\n5. Heartbeat → configure → deploy → activate" shape=note fillcolor="#ffe4e6" color="#e11d48"]
+
+      LiteLLM3 -> Ollama3   [label="primary\nGPU" color="#e11d48"]
+      LiteLLM3 -> ExtOpenAI  [label="fallback" color="#ca8a04" style=dashed]
+      AIBridge3 -> AIEBS3   [style=dotted]
+    }
+
+    // Pool discovery note
+    PoolNote [label="Pool / Fallback Truth:\n1. Apps server should prefer Web /api/apps/v1 gateway\n   → fresh active AI nodes only; app/web/control-plane nodes excluded\n2. Gateway/direct Apps routing uses active routable nodes\n   Current: ai2 + ai3; marketplace self-record excluded\n3. Each gateway request writes routing history:\n   tenant · node · latency · success/failure\n4. Shared packages need explicit placement default:\n   none is default live on 2026-06-04\n   so shared registration is gated until an operator/user/package policy selects one\n5. Default switch cascade:\n   Web POSTs Apps pool update, old node shows no-heartbeat-expected,\n   shared tenants on previous default get migration advisory" shape=note fillcolor="#f5f3ff" color="#5b21b6"]
+  }
+
+  // ═══════════════════════════════════════════════
+  //  SHARED TENANTS  —  consumer example on ai2 super-admin pool
+  // ═══════════════════════════════════════════════
+
+  subgraph cluster_shared {
+    label="Shared Tenant Consumers  (deployment_type=shared · run on selected placement node)\nPlacement: platform_super_admins.is_default=TRUE · is_active=TRUE · live heartbeat\nCurrent live state: no shared-tenancy default, so shared registration is gated"
+    style=filled fillcolor="#f0fdf4" color="#16a34a" fontcolor="#14532d"
+
+    subgraph cluster_shared_example {
+      label="Linked Shared Tenant  (acme-corp example after default assignment)\nshared_hardware_node_id → selected super-admin node" style=filled fillcolor="#dcfce7" color="#16a34a"
+
+      SharedTitle [label="Tenant: acme-corp\nPlan: chat-100\nStatus: deployed\n{acme-corp}.ai.datasquiz.net" shape=box fillcolor="#bbf7d0" color="#16a34a"]
+      SharedOW    [label="ai-acme-corp-openwebui  :808x\nisolated container · own password\nOPENWEBUI_OPENAI_API_BASE=\n  http://<super-tenant>-litellm:4000\n(points to selected super-tenant LiteLLM)" shape=box fillcolor="#bbf7d0" color="#16a34a"]
+      SharedCS    [label="ai-acme-corp-code-server\nisolated container" shape=box fillcolor="#bbf7d0" color="#16a34a"]
+      SharedRC    [label="ai-acme-corp-rclone\nisolated ingestion\n→ selected super-tenant Qdrant" shape=box fillcolor="#bbf7d0" color="#16a34a"]
+      SharedCaddy [label="Caddy route on selected AI node\nacme-corp.ai.datasquiz.net\nrefreshed by refreshCaddyRoutes()" shape=note fillcolor="#bbf7d0" color="#16a34a"]
+      SharedInherited [label="Inherited from selected super-tenant:\n<super-tenant>-litellm  :4000\n<super-tenant>-qdrant   :6333\n<super-tenant>-ollama   :11434\n(no separate containers — uses super-tenant)" shape=note fillcolor="#d1fae5" color="#059669"]
+
+      SharedTitle -> SharedOW  [label="user\ndashboard" color="#16a34a"]
+      SharedTitle -> SharedCS  [style=dashed color="#16a34a"]
+      SharedOW    -> SharedInherited [label="LLM requests\nvia inherited" color="#16a34a" style=dashed]
+      SharedRC    -> SharedInherited [label="Qdrant\nvector store" color="#059669" style=dashed]
+    }
+
+    SharedLifecycle [label="Deploy Lifecycle (shared):\nScript 2 → SHARED GUARD → DQ_STAGE=shared_guard_applied\n→ control plane: status=shared_attaching\nScript 3 --health-check → start_shared_tenant_containers()\n→ DQ_STAGE=shared_containers_started → status=deployed\nrefreshCaddyRoutes() → subdomain live" shape=note fillcolor="#dcfce7" color="#16a34a"]
+
+    DedicatedNote [label="Dedicated Tenant  (deployment_type=dedicated):\nOwn GPU server · own full stack · own EBS\nai-tenant2-litellm · ai-tenant2-ollama  etc.\nCompletely isolated — separate registration + server" shape=note fillcolor="#fef9c3" color="#ca8a04"]
+  }
+
+  // ═══════════════════════════════════════════════
+  //  ACTOR → PLATFORM FLOWS
+  // ═══════════════════════════════════════════════
+
+  AppBuyer  -> AppCaddy  [label="1. shopfront\nbuy app subscription" color="#0284c7" penwidth=1.5]
+  AppTenant -> AppCaddy  [label="2. tenant portal\n{tenant}.apps.datasquiz.net" color="#0284c7"]
+  AICust    -> WebCaddy  [label="3. shopfront\nregister / pay / deploy" color="#0284c7" penwidth=1.5]
+  Operator  -> WebCaddy  [label="4. /manage\ninfra ops + approvals" color="#b45309" penwidth=1.5]
+  SharedUser -> AICaddy2 [label="5. shared tenant\n{tenant}.ai.datasquiz.net\nonce default node is assigned" color="#16a34a"]
+  SharedUser -> AICaddy1 [label="5b. or ai1\n(if assigned)" color="#16a34a" style=dashed]
+
+  // ═══════════════════════════════════════════════
+  //  APPS → AI POOL  (round-robin LLM requests)
+  // ═══════════════════════════════════════════════
+
+  AppsApp -> WebApp   [label="6. GET /api/public/infrastructure/nodes\nAI pool discovery before each LLM call" color="#2563eb" style=dotted]
+  WebApp -> AppsApp   [label="6b. POST /api/manage/ai-pool/default-node\nplacement-default cascade" color="#2563eb" style=dashed]
+  AppsApp -> LiteLLM2 [label="7. POST /v1/chat  (Web /api/apps/v1 gateway)\nMEDIUM tier: ai2 — Gemma 15B / Deepseek R1\nX-Preferred-Model or X-Model-Tier: medium\nnodeModelCache TTL 60s" color="#2563eb" penwidth=2]
+  AppsApp -> LiteLLM3 [label="7b. round-robin / LOW tier → ai3\nsmall/fast: Deepseek 1.5B · Vision 1B\nX-Model-Tier: low OR requiresVision→ai3" color="#2563eb" style=dashed penwidth=1.5]
+  AppsApp -> LiteLLM1 [label="7c. HIGH tier → ai1 G5 (DEPLOY-01)\nDeepseek 70B / Gemma 60B\nX-Model-Tier: high (when heartbeat live)" color="#2563eb" style=dashed]
+
+  // ═══════════════════════════════════════════════
+  //  JOB DISPATCH  (control plane → AI nodes)
+  // ═══════════════════════════════════════════════
+
+  WebBridge -> AIBridge2 [label="8. deploy jobs\nPOST /v1/control-plane/jobs\nBearer PLATFORM_API_TOKEN (dqp1_)\n{jobId, tenantId, jobType, ebsDevice\n callback.url, callback.token}" color="#16a34a" style=dashed penwidth=1.5]
+  WebBridge -> AIBridge1 [label="8b. deploy → ai1" color="#16a34a" style=dashed]
+  WebBridge -> AIBridge3 [label="8c. deploy → ai3\n(test jobs)" color="#16a34a" style=dashed]
+
+  // ═══════════════════════════════════════════════
+  //  HEARTBEATS  (licensing / liveness · 60s interval)
+  // ═══════════════════════════════════════════════
+
+  AIBridge1 -> WebApp [label="9a. heartbeat + callback\n60s · dqn1_ Bearer\nstale > 5min → pool exclusion" color="#9333ea" style=dashed]
+  AIBridge2 -> WebApp [label="9b. heartbeat + callback\n60s · dqn1_ (primary)" color="#9333ea" style=dashed penwidth=1.5]
+  AIBridge3 -> WebApp [label="9c. heartbeat\n60s · dqn1_" color="#e11d48" style=dashed]
+  AppsBridge -> WebApp [label="10. heartbeat  60s\napp-node  (dqn1_)" color="#2563eb" style=dashed]
+
+  // ═══════════════════════════════════════════════
+  //  QUOTA CALLBACKS
+  // ═══════════════════════════════════════════════
+
+  QuotaCB -> WebApp [label="11. quota events\nBearer PLATFORM_CALLBACK_TOKEN" color="#dc2626" style=dashed]
+
+  // ═══════════════════════════════════════════════
+  //  GITHUB CI → PLATFORM
+  // ═══════════════════════════════════════════════
+
+  RepoAIWF   -> WebApp  [label="12. sync-scripts\nPOST /api/admin/nodes/sync-scripts\n(CONTROL_PLANE_AUTH_KEY)" color="#475569" style=dashed]
+  RepoAPPSWF -> AppsApp [label="13. catalog refresh\n(CATALOG_REFRESH_SECRET)" color="#475569" style=dashed]
+  WebApp -> AIBridge1   [label="14. git-pull\nAIPlatformAutomation" color="#475569" style=dashed]
+  WebApp -> AIBridge2   [label="14. git-pull" color="#475569" style=dashed]
+  WebApp -> AIBridge3   [label="14. git-pull" color="#475569" style=dashed]
+  AppsApp -> AppsEBS    [label="15. git pull --ff-only\nAPPSPlatformAutomation" color="#475569" style=dashed]
+
+  // ═══════════════════════════════════════════════
+  //  SHARED TENANT → SUPER-TENANT POOL
+  // ═══════════════════════════════════════════════
+
+  SharedOW     -> LiteLLM2 [label="LLM via inherited\nsuper-tenant infra" color="#16a34a" style=dashed penwidth=1.5]
+  SharedRC     -> Qdrant1  [label="Qdrant\n(if on ai1)" color="#059669" style=dotted]
+
+}

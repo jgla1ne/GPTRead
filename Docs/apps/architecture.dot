@@ -1,0 +1,29 @@
+// Datasquiz Apps Runtime - Architecture
+// Render: dot -Tsvg docs/architecture.dot -o docs/architecture.svg
+
+digraph AppsRuntimeArchitecture {
+  graph [rankdir=LR, bgcolor="#f8fafc", fontname="Helvetica", label="Datasquiz Apps Runtime - Architecture", labelloc=t]
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#dbeafe", color="#2563eb"]
+  edge [fontname="Helvetica", color="#475569"]
+
+  Buyer [shape=oval, label="App buyer\napps.datasquiz.com", fillcolor="#e0f2fe"]
+  Tenant [shape=oval, label="App tenant\n{tenant}.apps.datasquiz.net", fillcolor="#dcfce7", color="#16a34a"]
+  Operator [shape=oval, label="Operator\n/apps manage", fillcolor="#fef3c7", color="#b45309"]
+
+  Caddy [label="Caddy\nTLS + wildcard routing"]
+  Runtime [label="Datasquiz_Apps_AI\nNode runtime :4177\nshopfront, preview, cart,\ncheckout, portal, manage"]
+  Store [shape=cylinder, label="/mnt/portal\nstate, tenants, cart,\nentitlements, activity", fillcolor="#bfdbfe"]
+  AppRepo [shape=cylinder, label="/mnt/apps/APPSPlatformAutomation\napp packages + catalog", fillcolor="#bfdbfe"]
+  WebGateway [label="Web AI gateway\nhttps://ai.datasquiz.com/api/apps/v1", fillcolor="#dcfce7", color="#16a34a"]
+  AiPool [label="AI node pool\nai2/ai3/... LiteLLM", fillcolor="#ede9fe", color="#7c3aed"]
+  External [label="Standalone provider fallback\nOpenAI/Groq/Gemini/etc.", fillcolor="#fef9c3", color="#ca8a04"]
+
+  Buyer -> Caddy -> Runtime
+  Tenant -> Caddy
+  Operator -> Caddy
+  Runtime -> Store [label="read/write"]
+  Runtime -> AppRepo [label="catalog scan"]
+  Runtime -> WebGateway [label="gateway-first AI"]
+  WebGateway -> AiPool
+  Runtime -> External [label="fallback when pool unavailable", style=dashed]
+}

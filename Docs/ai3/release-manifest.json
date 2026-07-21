@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-06-28T07:44:17Z",
+  "sbomRef": "scripts/generate-sbom.sh",
+  "sbomSnapshot": "docs/sbom-scripts.json",
+  "attestationStub": true,
+  "note": "cosign signatures pending external CI integration",
+  "cosignVerification": {
+    "status": "pending-cosign",
+    "checkedAt": "2026-07-18T00:15:34.375Z",
+    "detail": "cosign CLI not installed on node"
+  }
+}

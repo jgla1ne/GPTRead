@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-06-21",
+  "head": "89e1bf4",
+  "imageManifestRef": "docs/runtime-image-manifest.json",
+  "attestations": {
+    "cosignSigned": false,
+    "cosignSigningMethod": "keyless-oidc",
+    "cosignTransparencyLog": "https://rekor.sigstore.dev",
+    "provenanceGenerated": false,
+    "slsaLevel": "L1-stub",
+    "sbomFormat": "custom-v1",
+    "workflowRef": ".github/workflows/sign-release.yml",
+    "cosignCertificateIdentity": "https://github.com/ds-jglaine/AIPlatformAutomation/.github/workflows/sign-release.yml@refs/heads/main",
+    "cosignCertificateOidcIssuer": "https://token.actions.githubusercontent.com",
+    "note": "Keyless cosign signing via GitHub Actions OIDC (sign-release.yml on every main push). cosignSigned=false until first workflow run completes attestation."
+  },
+  "keyFingerprint": null,
+  "serviceIdentities": {
+    "shortLivedTokens": true,
+    "tokenFormat": "dqs_<48-hex>",
+    "ttlSeconds": 300,
+    "singleUse": true,
+    "scopes": [
+      "wipe",
+      "credential-rotate",
+      "run-tests"
+    ],
+    "phase": "Phase 2 — short-lived tokens on wipe, rotate-node-token, and scoped job dispatch (run_tests, credential rotate). Phase 3: mTLS service certificates pending."
+  }
+}

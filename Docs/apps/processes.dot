@@ -1,0 +1,34 @@
+// Datasquiz Apps Runtime - Processes
+// Render: dot -Tsvg docs/processes.dot -o docs/processes.svg
+
+digraph AppsRuntimeProcesses {
+  graph [rankdir=TB, bgcolor="#f8fafc", fontname="Helvetica", label="Datasquiz Apps Runtime - Processes", labelloc=t]
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#e0f2fe", color="#0284c7"]
+  edge [fontname="Helvetica", color="#475569"]
+
+  subgraph cluster_customer {
+    label="Customer lifecycle"
+    color="#2563eb"
+    Browse [label="Browse mobile catalog\nplain app cards"]
+    Preview [label="Preview app\nPOST /api/preview/:slug"]
+    Sandbox [label="Try sample task\nsafe fallback if AI gated"]
+    Cart [label="Add to cart\nshared cart state"]
+    Checkout [label="Checkout + account\nrating, price, quota, renewal"]
+    Portal [label="Tenant portal\nMy Apps, Usage, Billing, Activity"]
+    Generate [label="Generate content\n/api/stories -> Web gateway"]
+    Browse -> Preview -> Sandbox -> Cart -> Checkout -> Portal -> Generate
+  }
+
+  subgraph cluster_manage {
+    label="Operator manage process"
+    color="#b45309"
+    Overview [label="Overview\nhealth, catalog, tenants"]
+    Catalog [label="Catalog refresh\npersist activity"]
+    Routing [label="AI Pool/Routing\nconnect node or fallback"]
+    Billing [label="Billing and quota grants"]
+    Activity [label="Activity/output evidence"]
+    Overview -> Catalog -> Routing -> Billing -> Activity
+  }
+
+  Generate -> Activity [label="route metadata", style=dashed]
+}

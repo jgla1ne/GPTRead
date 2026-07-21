@@ -1,0 +1,25 @@
+// AIPlatformAutomation - Architecture
+// Render: dot -Tsvg docs/architecture.dot -o docs/architecture.svg
+
+digraph AIPlatformArchitecture {
+  graph [rankdir=LR, bgcolor="#f8fafc", fontname="Helvetica", label="AIPlatformAutomation - Architecture", labelloc=t]
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#dbeafe", color="#2563eb"]
+  edge [fontname="Helvetica", color="#475569"]
+
+  Control [label="Datasquiz_Web_AI\ncontrol plane", fillcolor="#dcfce7", color="#16a34a"]
+  Bridge [label="AI node bridge :8787\nheartbeat, jobs, runtime-status"]
+  Scripts [label="Scripts 0-6\nbootstrap, setup, compose,\nhealth, wipe, sync"]
+  EBS [shape=cylinder, label="/mnt/portal + /mnt/{tenant}\nEBS boundary", fillcolor="#bfdbfe"]
+  Stack [label="Tenant AI stack\nLiteLLM, Ollama, Qdrant,\nOpenWebUI, agents"]
+  Tests [label="Script 4 T0-T76\nruntime truth"]
+  Apps [label="Apps/Web gateway callers\nroute metadata consumers", fillcolor="#ede9fe", color="#7c3aed"]
+
+  Control -> Bridge [label="dispatch + sync"]
+  Bridge -> Scripts
+  Scripts -> EBS
+  Scripts -> Stack
+  Stack -> Tests
+  Bridge -> Control [label="callbacks + heartbeat"]
+  Apps -> Stack [label="gateway-routed AI"]
+  Bridge -> Apps [label="safe runtime evidence", style=dashed]
+}

@@ -1,0 +1,404 @@
+# Datasquiz Deprecation Registry
+# Owner: architecture / platform team
+# Authority: docs/PLATFORM_PRODUCT_REMEDIATION_MASTER_PLAN_2026-06-27.md §17.11
+#
+# Workflow: register here (step 1) → instrument → inventory callers →
+#   ship replacement → migrate → observe zero-use window → rehearse →
+#   canary → delete code/docs/schema → close with evidence.
+#
+# Fields:
+#   id:          stable ID (matches the class tag where applicable)
+#   class:       docs | api-internal | api-public | framework-module | db-shape | script-cli | public-app
+#   owner:       person or role responsible for driving to deletion
+#   status:      registered | replacement-shipped | consumers-migrated | zero-use-observed | deleted
+#   replacement: what replaces it (document, endpoint, module)
+#   consumers:   known callers / referencing files (update as inventory runs)
+#   registered:  ISO date first added here
+#   deadline:    target deletion wave or date
+#   obligations: legal/data obligations that must clear before deletion
+#   notes:       rationale, incidents, context
+
+deprecations:
+
+  # ── Documents being merged into PRD.md then deleted ────────────────────────
+
+  - id: DOC-APPS-PLAY-STORE-BRIEF
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: PRD.md §3.2 (Datasquiz Apps product)
+    consumers:
+      - docs/APPS_B2C_PLAY_STORE_BRIEF.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: B2C marketplace brief; key audience/journey content merges into PRD §3.2/§5.2/§12
+
+  - id: DOC-AUDIENCE-UX-FRAMEWORK
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-28"
+    replacement: PRD.md §3/§4/§10 (audience contract, surfaces, shared kernel)
+    consumers:
+      - docs/AUDIENCE_UX_FRAMEWORK.md
+      - scripts/verify-4repo-docs-alignment.js (requireFile check — remove after deletion)
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Audience/UX framework; content absorbed into PRD surface/audience contract
+
+  - id: DOC-B2B-B2C-SURFACE-MATRIX
+    class: docs
+    owner: architecture
+    status: deleted
+    deleted: "2026-06-28"
+    replacement: PRD.md §4 surface table + machine surface-policy.yaml (proposed)
+    consumers:
+      - docs/B2B_B2C_SURFACE_MATRIX.md
+      - scripts/verify-4repo-docs-alignment.js (requireGrep APPS-B2C-TENANT-01 — remove after merge)
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Surface/audience/forbidden matrix; the FORBIDDEN column moves to enforced policy
+
+  - id: DOC-B2C-COPY-DECK
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-28"
+    replacement: PRD.md voice principles + machine vocabulary-policy.yaml (proposed)
+    consumers:
+      - docs/B2C_COPY_DECK.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Consumer copy guidelines; merge core principles into PRD §3 product promise
+
+  - id: DOC-B2B-TEAM-SCOPE
+    class: docs
+    owner: architecture
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: PRD.md §11.3 (B2B team); discard dated UI audit portions
+    consumers:
+      - docs/B2B_TEAM_SCOPE.md
+      - test/app.test.js (MANAGE-DOCS-IA-01 reads PRD §11.3)
+      - test/ai-team-01-matrix.test.js
+    registered: "2026-06-27"
+    deadline: Wave 1
+    obligations: none
+    notes: B2B team/RBAC scope merged into PRD §11.3; dated manage UI audit discarded
+
+  - id: DOC-PORTAL-HOUSEHOLD-SCOPE
+    class: docs
+    owner: architecture
+    status: deleted
+    deleted: "2026-06-28"
+    replacement: PRD.md Learn household and learner data model; reject file-primary target
+    consumers:
+      - docs/PORTAL_HOUSEHOLD_SCOPE.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Household/portal scope; file-primary data target explicitly rejected by master plan §8.3
+
+  - id: DOC-PORTAL-DASHBOARD-DIGEST-SCOPE
+    class: docs
+    owner: architecture
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: PRD.md §12.2/§14 (parent/learner evidence)
+    consumers:
+      - docs/PORTAL_DASHBOARD_DIGEST_SCOPE.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Dashboard digest/parent evidence scope; key patterns merge into PRD
+
+  - id: DOC-ARCH-API-PORTAL-SCOPE
+    class: docs
+    owner: architecture
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: PRD.md §7.2 (portal DTO) + §7.3/§7.4 (TenantSummaryV2, command contract) + OpenAPI PortalResponse + docs/generated/portal-dto.json
+    consumers:
+      - docs/ARCH_API_PORTAL_SCOPE.md
+      - lib/portal-dto-schema.js
+      - test/portal-household-gate.test.js
+    registered: "2026-06-27"
+    deadline: Wave 1
+    obligations: none
+    notes: API/portal DTO scope merged into PRD §7.2; master plan §7.3/§7.4 merged into PRD §7.3/§7.4; machine schema in portal-dto.json + OpenAPI
+
+  - id: DOC-MEDIA-VIDEO-PLATFORM
+    class: docs
+    owner: architecture
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: docs/adr/media-video-adapter.md + PRD.md §7.1 capability contract
+    consumers:
+      - docs/MEDIA_VIDEO_PLATFORM.md
+      - docs/adr/media-video-adapter.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Media/video platform design; independent video adapter pattern moves to ADR
+
+  - id: DOC-USECASE-COMPOSER-REVIEW
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-28"
+    replacement: PRD.md §11.1 (solution architect/guided brief)
+    consumers:
+      - docs/USECASE_COMPOSER_REVIEW.md
+      - scripts/verify-4repo-docs-alignment.js (requireFile — remove after merge)
+    registered: "2026-06-27"
+    deadline: Wave 0 (Wave -1 if blocking public claim)
+    obligations: none
+    notes: Use Case Composer review; B2B guided solution architect pattern merges into PRD §11.1
+
+  - id: DOC-BILLING-CONTROL-PLANE-PROD
+    class: docs
+    owner: platform-ops
+    status: deleted
+    replacement: DEPLOYMENT_GUIDE.md (operational runbook, secrets-safe)
+    consumers:
+      - docs/BILLING_CONTROL_PLANE_PROD.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Billing/control-plane production guide; move to DEPLOYMENT_GUIDE without token examples
+
+  - id: DOC-MARKETPLACE-FRAMEWORK-CONVERGENCE
+    class: docs
+    owner: architecture
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: PRD.md §2.1 kernel + docs/generated/framework-modules.json
+    consumers:
+      - docs/MARKETPLACE_FRAMEWORK_CONVERGENCE.md
+      - scripts/verify-4repo-docs-alignment.js (multiple requireGrep — remove after merge)
+      - .cache/APPSPlatformAutomation/docs/MARKETPLACE_FRAMEWORK_CONVERGENCE.md (mirror — remove)
+    registered: "2026-06-27"
+    deadline: Wave 1 (after framework manifest is generated)
+    obligations: none
+    notes: MKT-CONTRACT-01 baseline; convergence matrix moves to generated framework manifest
+
+  - id: DOC-CX-AUDIT-TEMPLATE
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: docs/templates/APP_GRADUATION.md
+    consumers:
+      - docs/CX_AUDIT_TEMPLATE.md
+      - docs/templates/APP_GRADUATION.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: CX audit template; renamed as app graduation evidence template
+
+  - id: DOC-USER-STORIES-CSV
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: master plan §15 + TODO.md (deduplicated requirement registry)
+    consumers:
+      - docs/user-stories.csv
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Mutable shipped claims must not become a fourth ledger; deduplicated into master plan §15 story registry
+
+  # ── Documents to delete (after extracting any open items to TODO) ───────────
+
+  - id: DOC-UX-SCREEN-AUDIT-PLAN
+    class: docs
+    owner: product
+    status: deleted
+    replacement: TODO.md (open items only; shipped ledgers discarded)
+    consumers:
+      - docs/UX_SCREEN_AUDIT_PLAN.md
+      - scripts/verify-4repo-docs-alignment.js (requireFile + requireGrep — remove)
+      - TODO.md reference (line ~116 in verifier — remove after extracting open items)
+    registered: "2026-06-27"
+    deadline: Wave -1
+    obligations: none
+    notes: All shipped narratives conflict with later regressions; delete after open-gate extraction
+
+  - id: DOC-UX-BACKLOG
+    class: docs
+    owner: product
+    status: deleted
+    replacement: TODO.md (open items only)
+    consumers:
+      - docs/UX_BACKLOG.md
+    registered: "2026-06-27"
+    deadline: Wave -1
+    obligations: none
+    notes: All shipped narratives conflict with later regressions; delete after reconciling open gates
+
+  - id: DOC-FAKEAI-SHOP-SEQUENCE
+    class: docs
+    owner: product
+    status: deleted
+    replacement: PRD.md §12.5 (FakeAI flagship) + TODO.md for any open items
+    consumers:
+      - docs/FAKEAI_SHOP_SEQUENCE.md
+    registered: "2026-06-27"
+    deadline: Wave -1
+    obligations: none
+    notes: Delete after remaining open dependencies enter TODO.md or PRD
+
+  - id: DOC-CROSS-SURFACE-UX-AUDIT
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: TODO.md (open items extracted); archived point-in-time evidence
+    consumers:
+      - docs/archive/CROSS_SURFACE_UX_AUDIT.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Open items extracted to TODO.md §Deferred UX polish; archived 2026-06-29
+
+  - id: DOC-MANAGE-CROSS-SURFACE-AUDIT
+    class: docs
+    owner: product
+    status: deleted
+    deleted: "2026-06-29"
+    replacement: TODO.md (open items extracted); archived point-in-time evidence
+    consumers:
+      - docs/archive/MANAGE_CROSS_SURFACE_AUDIT.md
+    registered: "2026-06-27"
+    deadline: Wave 0
+    obligations: none
+    notes: Open items extracted to TODO.md §Deferred UX polish; archived 2026-06-29
+
+  # ── API/endpoint deprecations ───────────────────────────────────────────────
+
+  - id: API-GATEWAY-INFO
+    class: api-internal
+    owner: architecture
+    status: replacement-shipped
+    replacement: GET /api/apps/v1/capability (CapabilityDTOv1)
+    consumers:
+      - routes/apps-gateway.js (sanitized alias — X-Datasquiz-Deprecated header; nodes array removed)
+      - Datasquiz_Apps_AI: no direct call to Web gateway-info found; uses local engine state
+    registered: "2026-06-27"
+    shipped: "2026-06-28"
+    deadline: Wave 2 (observe zero-use; remove alias after 30-day window)
+    obligations: none
+    notes: "Sanitized 2026-06-28: nodes array removed, X-Datasquiz-Deprecated header added, deprecated:true.
+      Replacement /api/apps/v1/capability ships CapabilityDTOv1 with no topology.
+      Next: instrument zero-use window; remove alias after Wave 2 confirms no callers."
+
+  - id: API-PUBLIC-READINESS-DETAIL
+    class: api-public
+    owner: architecture
+    status: replacement-shipped
+    replacement: /health/live (boolean) + /health/ready (public opaque) + /manage/health/details (auth)
+    consumers:
+      - routes/public-and-internal.js (/api/health/ready)
+    registered: "2026-06-27"
+    deadline: Wave -1
+    obligations: none
+    notes: Current /health/ready leaks node identity and internal API endpoint per 2026-06-27 observation UPDATE 2026-07-02: public readiness now returns only {ok,status,checkedAt}; SEC-SERIALIZER-01 gate (Web a911854) enforces the allowlist.
+
+  - id: API-PUBLIC-CATALOG-RAW
+    class: api-public
+    owner: architecture
+    status: consumers-migrated
+    replacement: GET /api/catalog with ProductListingPublicV1 serializer
+    consumers:
+      - routes/public-and-internal.js (catalog route)
+      - apps.datasquiz.net (catalog consumer)
+    registered: "2026-06-27"
+    deadline: Wave -1
+    obligations: none
+    notes: "Public catalog exposes internal fields: PostgreSQL-origin metadata, codebase paths, EBS volume, bootstrap mode, test command (observed 2026-06-27)" UPDATE 2026-07-02: ProductListingPublicV1 shipped (Apps 9267e21); serializer gate green; raw-field regression covered.
+
+  # ── Code retirements — Web ──────────────────────────────────────────────────
+
+  - id: CODE-SIDE-EFFECTING-GET-SUMMARY
+    class: api-internal
+    owner: architecture
+    status: replacement-shipped
+    replacement: Pure adapters (BridgeServiceStatusAdapter, GatewayRoutingEventAdapter, etc.) + explicit reconciliation command
+    consumers:
+      - create-app.js (getTenantSummary or equivalent)
+    registered: "2026-06-27"
+    deadline: Wave 1
+    obligations: none
+    notes: "Summary GET must perform zero INSERT/UPDATE/DELETE. SUMMARY-01 spy test required." UPDATE 2026-07-02: SUMMARY-01 shipped (Web 80c1508) — GET summary is write-free with spy-test proof; legacy path removal still needs two green releases.
+
+  - id: CODE-FLAT-DEPLOY-JOB-SUMMARY
+    class: api-internal
+    owner: architecture
+    status: replacement-shipped
+    replacement: Job rollup adapter + paginated history endpoint
+    consumers:
+      - create-app.js (deploymentJobs summary inline)
+    registered: "2026-06-27"
+    deadline: Wave 1
+    obligations: none
+    notes: Failed historical stack action must not mark a healthy deployed tenant as failed (JOB-01) UPDATE 2026-07-02: JOB-01 rollup shipped (Web 794915e); deploymentJobs kept as capped back-compat field pending zero-consumer proof.
+
+  # ── Code retirements — Apps ─────────────────────────────────────────────────
+
+  - id: CODE-APPS-STORE-JSON-AUTHORITY
+    class: db-shape
+    owner: architecture
+    status: registered
+    replacement: Apps PostgreSQL (accounts, orders, entitlements, households, sessions, events)
+    consumers:
+      - apps.datasquiz.net Datasquiz_Apps_AI store.json
+    registered: "2026-06-27"
+    deadline: Wave 1 (two-replica/restore/rollback/two-waves before deletion)
+    obligations: "Data migration with checksums; customer export before delete; 30-day file fallback zero-use"
+    notes: File-primary sessions, JSONL dedupe scans, sync readStore are release blockers for multi-replica
+
+  - id: CODE-APPS-GATEWAY-INFO-CLIENT
+    class: api-internal
+    owner: architecture
+    status: consumers-migrated
+    replacement: GET /api/apps/v1/capability consumer
+    consumers:
+      - apps.datasquiz.net Datasquiz_Apps_AI (gateway-info API client)
+    registered: "2026-06-27"
+    deadline: Wave 1 (after capability endpoint ships)
+    obligations: none
+    notes: Remove after API-GATEWAY-INFO sanitize/alias completes and capability endpoint proven UPDATE 2026-07-02: CAP-01 confirmed the Apps client never called Web gateway-info directly; alias removal tracked under API-GATEWAY-INFO zero-use window.
+
+  # ── APPS package retirements ────────────────────────────────────────────────
+
+  - id: APPS-SCAFFOLD-APPS-GRADUATED
+    class: public-app
+    owner: product
+    status: replacement-shipped
+    replacement: Computed lifecycle graduation (APP-GRAD-01)
+    consumers:
+      - apps.datasquiz.net catalog (any scaffold app shown as graduated/active)
+    registered: "2026-06-27"
+    deadline: Wave -1 (unlist immediately; runtime-block)
+    obligations: "Resolve existing entitlements, refunds, data retention before package deletion"
+    notes: Non-graduated apps must be inactive and runtime-blocked even when URL is guessed UPDATE 2026-07-02: /apps/:slug returns 410 app_not_graduated (Apps f31afce); no scaffold:true apps remain (APPS bf76623); catalog-truth orphan gate live.
+
+  # ── AI/bridge retirements ───────────────────────────────────────────────────
+
+  - id: AI-PUBLIC-RAW-BRIDGE-LISTENER
+    class: api-internal
+    owner: security
+    status: registered
+    replacement: Private authenticated bridge path (SEC-BRIDGE-PRIVATE-01)
+    consumers:
+      - AIPlatformAutomation bridge/server.js public listener
+    registered: "2026-06-27"
+    deadline: Wave -1 (external refusal proof required)
+    obligations: none
+    notes: SEC-BRIDGE-PRIVATE-01 requires external probe and SG evidence; not just control-plane probe

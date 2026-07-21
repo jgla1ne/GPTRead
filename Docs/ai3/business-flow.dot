@@ -1,0 +1,22 @@
+// AIPlatformAutomation - Business Flow / CX Outcomes
+// Render: dot -Tsvg docs/business-flow.dot -o docs/business-flow.svg
+
+digraph AIPlatformBusinessFlow {
+  graph [rankdir=TB, bgcolor="#f8fafc", fontname="Helvetica", label="AIPlatformAutomation - Business Flow", labelloc=t]
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#dcfce7", color="#16a34a"]
+  edge [fontname="Helvetica", color="#475569"]
+
+  Operator [shape=oval, label="Operator starts deploy", fillcolor="#dbeafe", color="#2563eb"]
+  Ready [label="Node registered\nheartbeat fresh"]
+  Approve [label="Approve deploy\nwith EBS evidence"]
+  Running [label="Scripts run via bridge\nnot by browser shell"]
+  Pass [shape=diamond, label="Script 4 passes?", fillcolor="#fef9c3", color="#ca8a04"]
+  Live [shape=doubleoctagon, label="Tenant/app traffic can route\nwith safe metadata", fillcolor="#dcfce7", color="#16a34a"]
+  Degraded [label="Dashboard shows degraded\nwith failed checks and next action", fillcolor="#fee2e2", color="#dc2626"]
+  Recovery [label="Retry, reconfigure, or wipe/redeploy\nthrough API-first actions", fillcolor="#fef3c7", color="#b45309"]
+
+  Operator -> Ready -> Approve -> Running -> Pass
+  Pass -> Live [label="yes"]
+  Pass -> Degraded [label="no"]
+  Degraded -> Recovery -> Running
+}

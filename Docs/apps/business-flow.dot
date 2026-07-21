@@ -1,0 +1,29 @@
+// Datasquiz Apps Runtime - Business Flow / CX Outcomes
+// Render: dot -Tsvg docs/business-flow.dot -o docs/business-flow.svg
+
+digraph AppsRuntimeBusinessFlow {
+  graph [rankdir=TB, bgcolor="#f8fafc", fontname="Helvetica", label="Datasquiz Apps Runtime - Business Flow", labelloc=t]
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fillcolor="#dcfce7", color="#16a34a"]
+  edge [fontname="Helvetica", color="#475569"]
+
+  Start [shape=oval, label="Customer wants an AI app", fillcolor="#dbeafe", color="#2563eb"]
+  Understand [label="Plain-language card\nwhat it does, who it helps,\nprice, rating"]
+  Preview [label="Preview sample\nno account required"]
+  Decision [shape=diamond, label="Useful and age-appropriate?", fillcolor="#fef9c3", color="#ca8a04"]
+  Leave [label="Leave or browse more", fillcolor="#fee2e2", color="#dc2626"]
+  Cart [label="Add to cart"]
+  Pay [label="Create account + pay"]
+  Portal [label="Customer portal ready"]
+  Use [label="Use purchased app"]
+  Quota [shape=diamond, label="Within quota?", fillcolor="#fef9c3", color="#ca8a04"]
+  Renew [label="Renew/upgrade/grant quota", fillcolor="#fef3c7", color="#b45309"]
+  Happy [shape=doubleoctagon, label="Successful customer lifecycle", fillcolor="#dcfce7", color="#16a34a"]
+
+  Start -> Understand -> Preview -> Decision
+  Decision -> Leave [label="no"]
+  Decision -> Cart [label="yes"]
+  Cart -> Pay -> Portal -> Use -> Quota
+  Quota -> Happy [label="yes"]
+  Quota -> Renew [label="no"]
+  Renew -> Use
+}

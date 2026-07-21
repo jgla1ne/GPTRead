@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-07-21T00:11:45Z",
+  "scripts": [
+    {
+      "script": "scripts/0-complete-cleanup.sh",
+      "sha256": "cdc256b50c1540810001fbaef86a5431bf02954990f0329d78eb25c6a4b0affa"
+    },
+    {
+      "script": "scripts/1-setup-system.sh",
+      "sha256": "5f57ab083303ee7420ac9b680d0588b1a0892820177dd7d26d646af6aebf9637"
+    },
+    {
+      "script": "scripts/2-deploy-services.sh",
+      "sha256": "33f9f4472e296e72daab28205ef89c5d2a54bf43ecd43bd6919c14b703c11462"
+    },
+    {
+      "script": "scripts/3-configure-services.sh",
+      "sha256": "f512cbd7f6157d762bee57c12b67b960ccef36a9741cdaea2322f8777ec6d407"
+    },
+    {
+      "script": "scripts/4-run-tests.sh",
+      "sha256": "ef58a220a3861b12e0bf7a17a459ee2814c5a1c80a688da154bfe780bb3622a2"
+    },
+    {
+      "script": "scripts/5-start-platform-bridge.sh",
+      "sha256": "832e6d87386bf0da29e0d2ada90e5f9bc0d6abac3600e8fa34711695d7236d97"
+    },
+    {
+      "script": "scripts/6-install-autostart-services.sh",
+      "sha256": "4ba4f098c7b0c9dd21443c00bc9f71a626437ce0c008170d133b3ccc4d0275fe"
+    },
+    {
+      "script": "scripts/datasquiz-bridge-control.sh",
+      "sha256": "da5a712dec0ccdde50557c53a2d69fdaf0d86b10c8c4f0bc5ac50b02189ff8f8"
+    },
+    {
+      "script": "scripts/fc06-ai2-health-probes.sh",
+      "sha256": "63659bc00a1f59d470a7709ad1e11f6d82f7aef2c51c045ba21dd2a3be0b0ba6"
+    },
+    {
+      "script": "scripts/fc06-ai2-rejoin.sh",
+      "sha256": "b3e9f3b4f6ea92bcd6a8ae508454a6b80d12f7d8245ffa3e9c8c917234c48ada"
+    },
+    {
+      "script": "scripts/generate-sbom.sh",
+      "sha256": "e21faefb13a3e875fe6fdeee65335a85c18b5d6c08ab2761c3ceda7099790957"
+    },
+    {
+      "script": "scripts/render-diagrams.sh",
+      "sha256": "f10cb8cafc39ec6279e577d72a9c9da5516e4ef6f179abd1a76be41975a94323"
+    },
+    {
+      "script": "scripts/run-pipeline.sh",
+      "sha256": "f32089e89a6fdc9b8dfc68c17598485b557ddc068d95fa818c10474131aca276"
+    },
+    {
+      "script": "scripts/test/test-ai2-multiserver.sh",
+      "sha256": "c1df4f3b2245189399dee4e3f3de06d12c98bcd0fb14b81035210df6b2f6f3ad"
+    },
+    {
+      "script": "scripts/test/test-ai2-wipe-rebuild.sh",
+      "sha256": "66a42f5e493a8e6d75f330506095b765f5e482fc94476ede56472e21546ffffa"
+    },
+    {
+      "script": "scripts/test/test-all.sh",
+      "sha256": "05168bed048cc19ad05cc55c0ce46de4b92fd89cea5f590b5da20be71d7d4c60"
+    },
+    {
+      "script": "scripts/test/test-api.sh",
+      "sha256": "a11280086c18dddda9803b4ee99c53b6e7f4033a9a33213cef1ce9ea9252e1ca"
+    },
+    {
+      "script": "scripts/test/test-caddy.sh",
+      "sha256": "1535ae8cd1f25f3414923e9fd4e72ec157219034f1e500161465d2491015adda"
+    },
+    {
+      "script": "scripts/test/test-ingestion-live.sh",
+      "sha256": "31a6755a729bf31fe198e91543640380e5cf0a572172463cda68e73ecd4eb34f"
+    },
+    {
+      "script": "scripts/test/test-plane-sync.sh",
+      "sha256": "5776d71e67084289cf8326c475be6d0915e67c5d0722b2ddf53e7a42c237b2d2"
+    },
+    {
+      "script": "scripts/test/test-supertenant-operational.sh",
+      "sha256": "a4b9671616fe8a825ec5563346bdfce0ca3f3e774ad19b2b814b0d83839e737d"
+    },
+    {
+      "script": "scripts/test/test-wipe-cycle.sh",
+      "sha256": "b12aedc3b5df9f96504310512c668ec7a43f73e8079b59d5349403053a1e8484"
+    },
+    {
+      "script": "scripts/verify-artifact-integrity.sh",
+      "sha256": "16ca8a07dc77fdee9847956f38df67d552346f074f0e296c2d7bc60f0d8f2501"
+    },
+    {
+      "script": "scripts/verify-supply-chain-attestation.sh",
+      "sha256": "403fe51c8dd58fc9f61f3b64dc7f05fdac7d6117ee9616fa0416cf72922d1b56"
+    }
+  ]
+}

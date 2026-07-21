@@ -1,0 +1,332 @@
+// Datasquiz AI Platform — Business Process Flows
+// Render: dot -Tsvg docs/processes.dot -o docs/processes.svg
+//         or paste at https://dreampuf.github.io/GraphvizOnline/
+//
+// Last updated: 2026-07-18
+// 7 end-to-end processes:
+//   1. ai.datasquiz.com  control plane deployment
+//   2. Super tenant registration + deployment
+//   3. Shared tenant registration + deployment (inc. super-tenant relationship)
+//   4. apps.datasquiz.com  marketplace deployment
+//   5. Apps tenant registration: cart → purchase lifecycle
+//   6. Security: token pairing / revoking / recycling
+//   7. Tenant wipe (wipe_clean/portal_wipe) — SHARED-WIPE-PATH-01 gap, added 2026-07-18
+
+digraph BusinessProcesses {
+
+  graph [
+    fontname  = "Helvetica Neue,Helvetica,Arial,sans-serif"
+    fontsize  = 11
+    bgcolor   = "#f8fafc"
+    pad       = 0.8
+    rankdir   = LR
+    splines   = spline
+    nodesep   = 0.35
+    ranksep   = 0.9
+    label     = "Datasquiz AI Platform — Business Process Flows (2026-06-04)"
+    labelloc  = t
+    labeljust = c
+  ]
+
+  node [fontname="Helvetica Neue,Helvetica,Arial,sans-serif" fontsize=10 margin="0.15,0.1"]
+  edge [fontname="Helvetica Neue,Helvetica,Arial,sans-serif" fontsize=8 penwidth=1.2]
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // LEGEND  (node shapes)
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_legend {
+    label="Legend" style=filled fillcolor="#f1f5f9" color="#94a3b8" fontsize=9
+
+    L_actor  [label="Actor"          shape=oval      fillcolor="#e0f2fe" color="#0284c7" style=filled fontsize=9]
+    L_step   [label="Process Step"   shape=box       fillcolor="#f0fdf4" color="#16a34a" style="rounded,filled" fontsize=9]
+    L_api    [label="API / System"   shape=box       fillcolor="#eff6ff" color="#2563eb" style="rounded,filled" fontsize=9]
+    L_dec    [label="Decision"       shape=diamond   fillcolor="#fef9c3" color="#ca8a04" style=filled fontsize=9]
+    L_token  [label="Token / Secret" shape=note      fillcolor="#fef2f2" color="#dc2626" style=filled fontsize=9]
+    L_end    [label="Terminal"       shape=doubleoctagon fillcolor="#f1f5f9" color="#475569" style=filled fontsize=9]
+
+    L_actor -> L_step -> L_api -> L_dec -> L_token -> L_end [style=invis]
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS 1 — ai.datasquiz.com Control Plane Deployment
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_p1 {
+    label="Process 1 — Control Plane Deployment  (ai.datasquiz.com · T2.micro)"
+    style=filled fillcolor="#f0fdf4" color="#16a34a" fontcolor="#166534"
+
+    P1_dev  [label="Developer\npushes code" shape=oval fillcolor="#d1fae5" color="#16a34a" style=filled]
+    P1_1    [label="1. git push origin main\n(Datasquiz_Web_AI repo)" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_2    [label="2. SSH to T2.micro\n(ai.datasquiz.com)" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_3    [label="3. git pull origin main\n(Datasquiz_Web_AI)" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_4    [label="4. bash scripts/2-deploy-control-plane.sh\n(Caddy + Node.js + Postgres)\n-- never bare docker compose up -d" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_5    [label="5. Docker: 3 containers start\ndatasquiz-web-ai  :3000\ndatasquiz-web-ai-postgres\ndatasquiz-web-ai-caddy" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_6    [label="6. Node.js startup:\nserver.js connects to DB\nlib/schema.js  initSchema() (idempotent)\nbootstrapAdminTenant():\n  upserts datasquiz tenant\n  upserts datasquiz-local deployment_node\n  upserts PLATFORM_API_TOKEN in deployment_nodes" shape=box fillcolor="#86efac" color="#166534" style="rounded,filled"]
+    P1_7    [label="7. systemctl restart datasquiz-platform-bridge\n(port 8787 — systemd, NOT Docker)" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_8    [label="8. Bridge heartbeat loop starts\nPOST /api/deployment-engine/nodes/datasquiz-local/heartbeat\n(dqn1_ Bearer · every 60s)" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_9    [label="9. /manage panel live\nOperator login (CONTROL_PLANE_AUTH_KEY)\nGit CI configured:\n  vars.CONTROL_PLANE_URL\n  vars.CONTROL_PLANE_AUTH_KEY" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P1_done [label="Control Plane\nOperational" shape=doubleoctagon fillcolor="#f0fdf4" color="#16a34a" style=filled]
+
+    P1_dev -> P1_1 -> P1_2 -> P1_3 -> P1_4 -> P1_5 -> P1_6 -> P1_7 -> P1_8 -> P1_9 -> P1_done
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS 2 — Super Tenant Registration & Deployment
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_p2 {
+    label="Process 2 — Super Tenant Registration & Deployment  (dedicated GPU server)"
+    style=filled fillcolor="#eff6ff" color="#2563eb" fontcolor="#1d4ed8"
+
+    P2_cust [label="AI Customer" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    P2_ops  [label="Operator" shape=oval fillcolor="#fef3c7" color="#b45309" style=filled]
+
+    P2_1  [label="1. ai.datasquiz.com → Shopfront\nRegister: tenantId · rootDomain\nPlan: enterprise or custom\nDeployment type: Dedicated / Hosted" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_2  [label="2. Email verification\nPOST /api/verify-email\nStatus: pending_email_verification\n→ ready_to_deploy" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_3  [label="3. Stripe payment intent\nPOST /api/payment/create-intent\n→ POST /api/pay (confirm)\nSubscription created · invoice issued" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_4  [label="4. Dashboard opens on Bootstrap Server tab\n(package_type=super_admin · status=ready_to_deploy)\nSetup tab: pointer-events:none (bridge not yet live)" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_5  [label="5. Generate bootstrap command\nPOST /api/tenant/:id/generate-node-token\n→ dqinv_... invite token  (node_invite_tokens)\nCommand includes:\n  --bootstrap --token dqinv_...\n  --control-plane-url https://ai.datasquiz.com\n  --api-endpoint http://ai2.datasquiz.net:8787" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_6  [label="6. Customer: SSH to GPU server\ngit clone git@github.com:ds-jglaine/AIPlatformAutomation.git\nsudo bash scripts/0-complete-cleanup.sh\n  --bootstrap --token dqinv_...\n  --control-plane-url ...\n  --api-endpoint ..." shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_7  [label="7. Script 0 --bootstrap:\nGenerate: PLATFORM_API_TOKEN (dqp1_)\n          CP_NODE_TOKEN (dqn1_)\n          PLATFORM_CALLBACK_TOKEN (dqcb_)\n          AUDIT_SIGNING_KEY\nClaim invite token (claimed_at set)\nPOST /api/register  (bridge registers with control plane)\nCreate deployment_nodes row\nMark invite token claimed" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_8  [label="8. Bridge heartbeat fires\nPOST /api/deployment-engine/nodes/:id/heartbeat\nControl plane:\n  platform_activity_log: node_first_heartbeat\n  Dashboard: Setup tab unlocks automatically\n  (pointer-events restored)" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_9  [label="9. Customer: Config wizard\nSelect services · set credentials\n→ Save template  POST /api/tenant/:id/config-template\n→ Request Deploy  POST /api/tenant/:id/templates/:id/deploy\nJob created: status=pending_approval" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_10 [label="10. Operator: /manage → Approval Queue\nPOST /api/admin/tenants/:id/jobs/:jobId/approve\n{ ebsDevice: /dev/nvme1n1, targetNodeId: ... }\nJob status: running" shape=box fillcolor="#fef3c7" color="#b45309" style="rounded,filled"]
+    P2_11 [label="11. Control plane dispatches to bridge\nPOST http://ai2.datasquiz.net:8787/v1/control-plane/jobs\nBearer PLATFORM_API_TOKEN  (dqp1_)\n{ jobId, tenantId, jobType, ebsDevice\n  controlPlaneAuthKey, callback.url, callback.token }" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_12 [label="12. Bridge guards (in order):\n[1] requireAuth: PLATFORM_API_TOKEN\n[2] nodeIsActive: billing check → 403 if suspended\n[3] storageReady: Docker+containerd on /mnt/ → 503\n[4] dispatchJob → execute scripts" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    P2_13 [label="13. Scripts run sequentially on GPU server:\nScript 1: mount EBS · write platform.conf\n          generate docker-compose.yml · configure DB URL\nScript 2: generate compose · docker compose up -d\n          start all selected containers\nScript 3 --health-check: configure services\n          verify health · LiteLLM/Qdrant/Ollama ready\nScript 4: T0-T76 automated test suite" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_14 [label="14. Bridge callback:\nPOST /api/platform-bridge/jobs/:jobId/callback\nBearer callback_token  (per-job 32-byte hex)\n{ status: 'succeeded', exitCode: 0\n  outputTail, report, deploymentStage }" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P2_dec [label="Tests\npassed?" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    P2_15s [label="15a. SUCCESS:\nStatus → deployed\nTrigger: control_plane_rebuild_web\n(git pull + docker compose up --no-deps web)\nplane_activity_log: deploy_succeeded" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P2_15f [label="15b. FAILURE:\nStatus → degraded or failed\nplane-sync.js spawned:\n  creates Plane issue in PLANE_PROJECT_DE\nOperator notified\nplatform_activity_log: deploy_failed" shape=box fillcolor="#fecdd3" color="#e11d48" style="rounded,filled"]
+    P2_16 [label="16. Operator: Infrastructure Nodes\n→ Pending Activation card appears\nSet region · capacity · display name\nPOST /api/admin/super-admins/:id/activate\n(is_active → TRUE)\nNode joins GPU compute pool" shape=box fillcolor="#fef3c7" color="#b45309" style="rounded,filled"]
+    P2_done [label="Super Tenant\nDeployed &\nIn Pool" shape=doubleoctagon fillcolor="#eff6ff" color="#2563eb" style=filled]
+
+    P2_cust -> P2_1 -> P2_2 -> P2_3 -> P2_4 -> P2_5 -> P2_6 -> P2_7 -> P2_8 -> P2_9
+    P2_ops -> P2_10
+    P2_9 -> P2_10 -> P2_11 -> P2_12 -> P2_13 -> P2_14 -> P2_dec
+    P2_dec -> P2_15s [label="yes"]
+    P2_dec -> P2_15f [label="no"]
+    P2_15s -> P2_16 -> P2_done
+    P2_15f -> P2_16 [label="operator\nrecovers" style=dashed]
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS 3 — Shared Tenant Registration & Deployment
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_p3 {
+    label="Process 3 — Shared Tenant Registration & Deployment  (on super-admin node · no own GPU)"
+    style=filled fillcolor="#f0fdf4" color="#059669" fontcolor="#065f46"
+
+    P3_cust [label="AI Customer\n(shared plan)" shape=oval fillcolor="#d1fae5" color="#059669" style=filled]
+    P3_ops  [label="Operator" shape=oval fillcolor="#fef3c7" color="#b45309" style=filled]
+
+    P3_1  [label="1. ai.datasquiz.com → Shopfront\nRegister: tenantId · domain\nPlan: starter-50 · chat-100 · etc.\nDeployment type: On-demand (shared)" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_2  [label="2. Email verify + Stripe payment\n(same as P2 steps 2-3)\nStatus → ready_to_deploy" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_3  [label="3. Control plane: assign shared-tenancy placement host\ngetAvailableSharedHosts():\n  platform_super_admins.is_default=TRUE\n  is_active=TRUE\n  last_heartbeat > NOW()-5min\n  api_endpoint NOT local-bridge\n  current_tenant_count < max_shared_tenants\nDefault switch cascade:\n  POST Apps pool update\n  old default → no heartbeat expected\n  shared tenants → migration advisory\nFuture: package-aware eligibility\nLive 2026-06-04: no placement default → shared gated" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_dec_pool [label="Super-admin\nnode available?" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    P3_no_pool  [label="No pool node available:\nRegistration rejected\n'No shared capacity available'\nOperator must activate more nodes" shape=box fillcolor="#fecdd3" color="#e11d48" style="rounded,filled"]
+    P3_4  [label="4. Dashboard opens (no Bootstrap tab)\nConfig wizard → select services\n→ Request Deploy\nJob: pending_approval" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_5  [label="5. Super-tenant Operator Admin approves\nPre-approve check simulates model route:\n  heartbeat + memory/disk + GPU/provider fallback\nPOST /api/tenant/:super/managed-jobs/:job/approve\n(no /manage admin cookie required)\nManaged Deployment Jobs panel shows:\n  DQ_STAGE progress + DQ_CHECK results\n  T74 startup heartbeat evidence\n  run-tests-all reruns Script 4" shape=box fillcolor="#fef3c7" color="#b45309" style="rounded,filled"]
+    P3_6  [label="6. Control plane dispatches to selected super-admin bridge\nLooks up: tenants.shared_hardware_node_id\nJoins: platform_super_admins → api_endpoint + platform_api_token\nPOST http://<selected-node>:8787/v1/control-plane/jobs" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_7  [label="7. Script 2 starts shared tenant containers:\nai-acme-corp-openwebui  (isolated)\nai-acme-corp-code-server  (isolated)\nai-acme-corp-rclone  (isolated ingestion)\n\nReaches SHARED GUARD:\n  IS_SHARED_TENANT=true → exit guard\n  Emits: DQ_STAGE=shared_guard_applied\nBridge forwards stage in callback" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_8  [label="8. Control plane receives callback:\ndeploymentStage = 'shared_guard_applied'\nStatus → shared_attaching\n(NOT deployed yet)" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_9  [label="9. Script 3 --health-check dispatched:\nstart_shared_tenant_containers()\nSources super-tenant platform.conf:\n  (correct LiteLLM port · Qdrant port)\nVerifies inherited services reachable\nSends startup channel heartbeat\n  channel + UTC timestamp sentinel\nEmits: DQ_STAGE=shared_containers_started" shape=box fillcolor="#d1fae5" color="#059669" style="rounded,filled"]
+    P3_10 [label="10. Control plane:\nstatus: shared_attaching → deployed\nrefreshCaddyRoutes() on selected super-admin node:\n  acme-corp.ai.datasquiz.net\n  → ai-acme-corp-openwebui:8080  (reverse_proxy)\nOpenWebUI's OPENAI_API_BASE:\n  → http://<super-tenant>-litellm:4000  (inherited)" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P3_11 [label="11. Shared tenant live:\n{tenant}.ai.datasquiz.net → OpenWebUI\nOpenWebUI → selected super-tenant LiteLLM\nLiteLLM → Ollama (local GPU) or external providers\nQdrant → selected super-tenant Qdrant collection\nNo isolated GPU — shares super-tenant pool" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P3_done [label="Shared Tenant\nDeployed on\nSuper-Admin Node" shape=doubleoctagon fillcolor="#f0fdf4" color="#059669" style=filled]
+
+    P3_cust -> P3_1 -> P3_2 -> P3_3 -> P3_dec_pool
+    P3_dec_pool -> P3_no_pool [label="no"]
+    P3_dec_pool -> P3_4 [label="yes\nnode assigned"]
+    P3_ops -> P3_5
+    P3_4 -> P3_5 -> P3_6 -> P3_7 -> P3_8 -> P3_9 -> P3_10 -> P3_11 -> P3_done
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS 4 — apps.datasquiz.com Marketplace Deployment
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_p4 {
+    label="Process 4 — apps.datasquiz.com Marketplace Server Deployment"
+    style=filled fillcolor="#eff6ff" color="#2563eb" fontcolor="#1d4ed8"
+
+    P4_ops  [label="Operator" shape=oval fillcolor="#fef3c7" color="#b45309" style=filled]
+
+    P4_1  [label="1. Provision EC2 instance\n(apps.datasquiz.com · attach EBS volumes:\n  portal device + apps device)" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_2  [label="2. /manage → Infrastructure → New Server\n→ Apps server tab\nEnter: label · portal_device · apps_device\n       apps_repo (APPSPlatformAutomation)\nDerives bridge endpoint from label:\n  http://apps.datasquiz.net:8787" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_3  [label="3. Generate bootstrap command\nPOST /api/admin/deployment-engine/nodes/invite\nserver_type = 'app-node'\ntoken: dqinv_...\nnode_invite_tokens stores:\n  portal_root · apps_root · portal_device\n  apps_device · clone_path · app_repo\ndeployment_nodes row seeded:\n  status = 'bootstrap_issued'" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_4  [label="4. SSH to apps server\ngit clone git@github.com:ds-jglaine/AIPlatformAutomation\nsudo bash scripts/0-complete-cleanup.sh\n  --bootstrap --server-type app-node\n  --token dqinv_...\n  --control-plane-url https://ai.datasquiz.com\n  --api-endpoint http://apps.datasquiz.net:8787\n  --portal-device /dev/nvme1n1\n  --apps-device /dev/nvme2n1\n  --apps-repo git@github.com:.../APPSPlatformAutomation" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_5  [label="5. Script 0 (app-node bootstrap):\nMount portal EBS → /mnt/portal\nMount apps EBS  → /mnt/apps\ngit clone APPSPlatformAutomation → /mnt/apps\nGenerate: dqp1_ · dqn1_ tokens\nClaim invite token\nPOST /api/register (bridge registers)" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_6  [label="6. Bridge starts + heartbeat fires\nPOST /api/deployment-engine/nodes/:id/heartbeat\nControl plane:\n  deployment_nodes.status → 'active'\n  platform_activity_log: node_first_heartbeat\n  Linked Servers panel shows new node" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_7  [label="7. Docker Compose up:\ndatasquiz-apps-caddy   :443\ndatasquiz-apps-ai      :4177  (Datasquiz_Apps_AI)\n(cloned from Datasquiz_Apps_AI repo)" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_8  [label="8. Catalog bootstrap:\nAppsApp git pulls APPSPlatformAutomation\nRescan apps/*/package.json → catalog built\napps.datasquiz.com shopfront live" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_9  [label="9. Operator: set ProxyLLM key\nPOST /api/manage/nodes/set-proxyllm-key\nor via /manage → Linked Servers → Re-bootstrap\nApps also accepts Web default-switch cascade:\nPOST /api/manage/ai-pool/default-node\n(allows apps server to call AI node LiteLLM\n with ProxyLLM key for round-robin)" shape=box fillcolor="#fef3c7" color="#b45309" style="rounded,filled"]
+    P4_10 [label="10. Wildcard TLS live:\n*.apps.datasquiz.net → AppCaddy\napps.datasquiz.com shopfront\napp-heartbeat.timer: every 60s" shape=box fillcolor="#bfdbfe" color="#2563eb" style="rounded,filled"]
+    P4_done [label="Apps Server\nOperational" shape=doubleoctagon fillcolor="#eff6ff" color="#2563eb" style=filled]
+
+    P4_ops -> P4_1 -> P4_2 -> P4_3 -> P4_4 -> P4_5 -> P4_6 -> P4_7 -> P4_8 -> P4_9 -> P4_10 -> P4_done
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS 5 — Apps Tenant Registration: Cart → Purchase Lifecycle
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_p5 {
+    label="Process 5 — Apps Tenant Registration  (cart → purchase → provisioning lifecycle)"
+    style=filled fillcolor="#fdf4ff" color="#9333ea" fontcolor="#4c1d95"
+
+    P5_buyer [label="App Buyer" shape=oval fillcolor="#ede9fe" color="#9333ea" style=filled]
+    P5_tenant [label="App Tenant\n(after purchase)" shape=oval fillcolor="#ede9fe" color="#9333ea" style=filled]
+
+    P5_1  [label="1. Browse apps.datasquiz.com\nMobile catalog usable\nPreview opens modal, not a dead route\n(name, plain description, price)" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_1a [label="2. Preview sandbox\nPOST /api/preview/:appSlug\nTry sample task before account\nAdd to cart from preview" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_2  [label="3. Select app -> Add to cart\nCart persists consistently\nPreview and card share the same path\n(monthly / annual feature gating)" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_3  [label="4. Checkout -> Stripe payment\nPOST /api/apps/v1/* (apps API)\nStripe webhook: POST /api/webhooks/stripe\nPayment confirmed -> subscription record" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_4  [label="5. Tenant namespace provisioned\nApps server creates:\n  /mnt/portal/{tenantId}/  (tenant data)\n  App configs, credentials, state\nSubdomain DNS: {tenant}.apps.datasquiz.net" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_5  [label="6. App installed + configured\nApp scripts run from /mnt/apps/apps/{appId}/\nTenant credentials generated\nWebhooks registered if app uses them" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_6  [label="7. Tenant portal live:\n{tenant}.apps.datasquiz.net\nMy Apps, Usage/Quota, Billing,\nActivity, Account" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_7  [label="8. App generates content:\nPOST /api/stories or app endpoint\nTarget product path:\n  Apps -> Web /api/apps/v1 gateway -> active AI pool\n  Web adds datasquizRoute metadata\n  + platform_activity_log ai_route_* history\nFallback path:\n  direct node ProxyLLM migration path\n  then standalone external provider if pool unavailable" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_8  [label="9. Heartbeat and usage tracking:\napp-heartbeat.timer -> AppsBridge\nPOST /api/deployment-engine/nodes/:id/heartbeat\nBilling: usage tracked per tenant\nQuota: per-app monthly generation limit" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_9  [label="10. Catalog updates (CI-driven):\ngit push -> APPSPlatformAutomation -> main\n-> catalog-refresh.yml fires\n-> POST /api/manage/catalog/refresh\n-> apps server git pull --ff-only\n-> new app visible in shopfront" shape=box fillcolor="#ede9fe" color="#9333ea" style="rounded,filled"]
+    P5_done [label="App Tenant\nActive &\nGenerating Content" shape=doubleoctagon fillcolor="#fdf4ff" color="#9333ea" style=filled]
+
+    P5_buyer -> P5_1 -> P5_1a -> P5_2 -> P5_3 -> P5_4 -> P5_5 -> P5_6
+    P5_tenant -> P5_6
+    P5_6 -> P5_7 -> P5_8
+    P5_9 -> P5_1 [label="catalog\nrefreshed" style=dashed color="#475569"]
+    P5_8 -> P5_done
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS 6 — Security: Token Pairing / Revoking / Recycling
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_p6 {
+    label="Process 6 — Security: Token Pairing · Revoking · Recycling · Credential Rotation"
+    style=filled fillcolor="#fef2f2" color="#dc2626" fontcolor="#7f1d1d"
+
+    // TOKEN TAXONOMY
+    subgraph cluster_tokens {
+      label="Token Taxonomy" style=filled fillcolor="#fef2f2" color="#dc2626"
+
+      T_inv  [label="dqinv_...\nInvite token  (one-shot)\nnode_invite_tokens.claimed_at\nset on use → invalid after" shape=note fillcolor="#fee2e2" color="#dc2626" style=filled]
+      T_dqcp [label="dqcp_...\nCONTROL_PLANE_AUTH_KEY\nOperator admin access\nGitHub CI var" shape=note fillcolor="#fee2e2" color="#dc2626" style=filled]
+      T_dqp1 [label="dqp1_...\nPLATFORM_API_TOKEN\nControl plane → bridge\njob dispatch · git-pull" shape=note fillcolor="#fee2e2" color="#dc2626" style=filled]
+      T_dqn1 [label="dqn1_...\nCP_NODE_TOKEN\nBridge → control plane\nheartbeat auth only" shape=note fillcolor="#fee2e2" color="#dc2626" style=filled]
+      T_dqcb [label="dqcb_...\nPLATFORM_CALLBACK_TOKEN\nBridge → quota callbacks\n/api/internal/quota/*" shape=note fillcolor="#fee2e2" color="#dc2626" style=filled]
+      T_job  [label="(32-byte hex)\nPer-job callback_token\ndeployment_jobs.callback_token\nsingle-use per job" shape=note fillcolor="#fee2e2" color="#dc2626" style=filled]
+
+      T_inv -> T_dqcp -> T_dqp1 -> T_dqn1 -> T_dqcb -> T_job [style=invis]
+    }
+
+    // PAIRING FLOW
+    subgraph cluster_pairing {
+      label="Token Pairing  (bootstrap registration)" style=filled fillcolor="#fef2f2" color="#dc2626"
+
+      S6_P1 [label="1. Operator generates invite token\nPOST /api/tenant/:id/generate-node-token\n   OR  /api/admin/deployment-engine/nodes/invite\n→ dqinv_...  (one-time · stored in node_invite_tokens)" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_P2 [label="2. Script 0 --bootstrap --token dqinv_...\nGenerates locally:\n  PLATFORM_API_TOKEN  (dqp1_)\n  CP_NODE_TOKEN  (dqn1_)\n  PLATFORM_CALLBACK_TOKEN  (dqcb_)\n  AUDIT_SIGNING_KEY\nPOST /api/register  → claims invite\nnode_invite_tokens.claimed_at = NOW()" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_P3 [label="3. deployment_nodes row created:\nplatform_api_token = dqp1_\nnode_api_token     = dqn1_\nstatus             = 'active'\nBridge heartbeat fires with dqn1_" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_P4 [label="4. Control plane validates dqn1_ on each heartbeat\nControl plane uses dqp1_ for dispatch\nExpired invite → 401 (cannot re-use)" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+
+      S6_P1 -> S6_P2 -> S6_P3 -> S6_P4
+    }
+
+    // REVOKING / ROTATION FLOW
+    subgraph cluster_revoking {
+      label="Token Rotation & Revocation" style=filled fillcolor="#fef2f2" color="#dc2626"
+
+      S6_R1 [label="Rotate node heartbeat token:\nPOST /api/admin/deployment-engine/nodes/:id/rotate-heartbeat-token\n→ new dqn1_ written to deployment_nodes\n→ bridge picks up on next successful job\n→ old dqn1_ → 401 after rotate" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_R2 [label="Suspend node  (billing enforcement):\nPOST /api/admin/deployment-engine/nodes/:id/suspend\n→ nodeIsActive = false\n→ bridge guard: returns 403 on all dispatch\n→ heartbeats still accepted\n→ quota callbacks still work" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_R3 [label="Revoke node entirely:\nPOST /api/admin/deployment-engine/nodes/:id  (DELETE)\n→ deployment_nodes.status = 'removed'\n→ removed from pool (getDefaultSuperAdmin)\n→ future dispatches fail\n→ heartbeats return 404" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+
+      S6_R1 -> S6_R2 -> S6_R3 [style=invis]
+    }
+
+    // RE-BOOTSTRAP FLOW
+    subgraph cluster_rebootstrap {
+      label="Re-Bootstrap  (credential rotation / password change)" style=filled fillcolor="#fef2f2" color="#dc2626"
+
+      S6_B1 [label="Trigger: unix password changed\nOR admin token rotated\nOR broken install recovery" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_B2 [label="Operator: /manage → Infrastructure\n→ Linked Servers → ↺ Re-bootstrap\nPOST /api/admin/deployment-engine/nodes/:id/rebootstrap\n→ reads stored metadata from deployment_nodes\n→ generates new dqinv_... invite token\n→ returns fresh bootstrap command\n  (identical to original, fresh token)" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_B3 [label="Operator SSHs to node\nRuns fresh bootstrap command\nScript 0 claims new dqinv_\nGenerates new dqp1_ + dqn1_\nNode re-registers with fresh auth" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_B4 [label="Heartbeat resumes\nnew tokens active\nold tokens invalidated" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+
+      S6_B1 -> S6_B2 -> S6_B3 -> S6_B4
+    }
+
+    // TENANT CREDENTIAL ROTATION
+    subgraph cluster_cred_rot {
+      label="Tenant Credential Rotation  (live stack)" style=filled fillcolor="#fef2f2" color="#dc2626"
+
+      S6_C1 [label="Operator or super-admin:\nPOST /api/tenant/:id/stack-action\n{ action: 'rotate-credentials' }\nDispatches to bridge → Script 3 --rotate-credentials" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_C2 [label="Script 3 generates new secrets:\nLITELLM_MASTER_KEY  LITELLM_UI_PASSWORD\nOPENWEBUI_SECRET  LIBRECHAT_JWT_SECRET\nN8N_ENCRYPTION_KEY  etc.\nWrites to platform.conf" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_C3 [label="Script 3 re-injects into running containers:\ndocker exec ... environment update\nContainers restart briefly\n(brief downtime per service)" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_C4 [label="Audit trail:\nplatform_activity_log: rotate_credentials\nAUDIT_SIGNING_KEY: HMAC chain\n(tamper-evidence for all log entries)" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+
+      S6_C1 -> S6_C2 -> S6_C3 -> S6_C4
+    }
+
+    // Security incident
+    subgraph cluster_incident {
+      label="Security Incident Response" style=filled fillcolor="#fef2f2" color="#dc2626"
+
+      S6_I1 [label="Security incident detected\n(anomalous access · leaked key)" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_I2 [label="handleSecurityIncident():\nPOST /api/admin/tenants/:id/rotate-key\n1. Revoke tenant API keys\n2. Rotate sibling tenant keys\n   (co-located on same node)\n3. Insert security_incidents record\n4. Notify operator" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+      S6_I3 [label="Escalation — Full Reset:\nPOST /api/admin/server/wipe-tenant\n→ deleteTenantCascade (DB) + bridge wipe job\n→ removes all FK records in correct order\n→ remote filesystem wiped via bridge\nOR: ☠ Full Reset in /manage → Tenants panel" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+
+      S6_I1 -> S6_I2 -> S6_I3
+    }
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS 7 — Tenant Wipe / Cleanup  (added 2026-07-18, SHARED-WIPE-PATH-01)
+  // Distinct from S6_I3's "Full Reset" escalation path above: this is the ordinary,
+  // non-incident wipe_clean job type an operator dispatches routinely, and it has a
+  // confirmed-live correctness gap that Full Reset does not share.
+  // ──────────────────────────────────────────────────────────────────────────
+
+  subgraph cluster_process7 {
+    label="Process 7 — Tenant Wipe (wipe_clean / portal_wipe)  — confirmed gap, 2026-07-18"
+    style=filled fillcolor="#fff7ed" color="#c2410c" fontcolor="#7c2d12"
+
+    P7_ops [label="Operator" shape=oval fillcolor="#fef3c7" color="#b45309" style=filled]
+
+    P7_1 [label="1. Operator requests wipe\nPOST /api/admin/tenants/:id/jobs\n{ jobType: 'wipe_clean' }" shape=box fillcolor="#fed7aa" color="#c2410c" style="rounded,filled"]
+    P7_dec [label="tenant.status IN\n[deployed, deploying,\ninactive, suspended]?" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    P7_2a [label="2a. YES → effectiveJobType\nremains 'wipe_clean'\nDispatched to bridge" shape=box fillcolor="#fed7aa" color="#c2410c" style="rounded,filled"]
+    P7_2b [label="2b. NO → downgraded to\n'portal_wipe' (DB-only,\nno bridge dispatch of\nreal infra cleanup)" shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled"]
+    P7_3 [label="3. Bridge: sudo -n\n/usr/local/bin/datasquiz-tenant-cleanup <id>\n(sudoers-whitelisted, NOPASSWD)\n→ runs Script 0 --auto-confirm\nwith NO other env vars" shape=box fillcolor="#fed7aa" color="#c2410c" style="rounded,filled"]
+    P7_dec2 [label="Tenant is SHARED\n(data at /mnt/<super>/<id>,\nnot /mnt/<id>)?" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    P7_4a [label="4a. Dedicated tenant:\nScript 0 finds the right path\nContainers/data/EBS genuinely\nremoved. Reports success = TRUE success" shape=box fillcolor="#bbf7d0" color="#16a34a" style="rounded,filled"]
+    P7_4b [label="4b. CONFIRMED BUG — SHARED-WIPE-PATH-01:\nScript 0 looks at /mnt/<id>/... unconditionally,\nfinds nothing (real data is at /mnt/<super>/<id>),\nlogs a WARN, reports FALSE success anyway.\nContainer / data dir / Caddy route fragment\n(${super}/config/caddy/conf.d/tenant-<id>.caddy)\nALL silently left behind." shape=box fillcolor="#fecaca" color="#dc2626" style="rounded,filled" penwidth=2]
+    P7_gap [label="Fix designed, not yet applied:\nself-contained shared-path discovery +\nname-prefix container fallback +\nCaddy-fragment removal.\nSee TODO.md SHARED-WIPE-PATH-01." shape=note fillcolor="#fef2f2" color="#dc2626" style=filled]
+    P7_5 [label="5. Until fixed: operator MUST verify\nmanually via SSH after any shared-tenant\nwipe_clean — do not trust the success report\n(DUAL-LAYER-TRUTH-01)" shape=box fillcolor="#fef3c7" color="#b45309" style="rounded,filled"]
+    P7_done [label="Tenant DB record\nstill needs a separate\nPOST .../purge call" shape=doubleoctagon fillcolor="#f1f5f9" color="#475569" style=filled]
+
+    P7_ops -> P7_1 -> P7_dec
+    P7_dec -> P7_2a [label="yes"]
+    P7_dec -> P7_2b [label="no"]
+    P7_2a -> P7_3
+    P7_3 -> P7_dec2
+    P7_dec2 -> P7_4a [label="no"]
+    P7_dec2 -> P7_4b [label="yes"]
+    P7_4b -> P7_gap [style=dashed]
+    P7_4b -> P7_5
+    P7_4a -> P7_done
+    P7_5 -> P7_done
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // PROCESS ORDERING  (invisible edges keep processes in vertical order)
+  // ──────────────────────────────────────────────────────────────────────────
+
+  P1_dev -> P2_cust [style=invis weight=5]
+  P2_cust -> P3_cust [style=invis weight=5]
+  P3_cust -> P4_ops  [style=invis weight=5]
+  P4_ops  -> P5_buyer [style=invis weight=5]
+  P5_buyer -> S6_P1  [style=invis weight=5]
+  S6_P1 -> P7_ops [style=invis weight=5]
+
+}

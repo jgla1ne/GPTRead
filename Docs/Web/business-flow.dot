@@ -1,0 +1,227 @@
+// Datasquiz AI Platform — Business Flow (User Experience)
+// Render: dot -Tsvg docs/business-flow.dot -o docs/business-flow.svg
+//         or paste at https://dreampuf.github.io/GraphvizOnline/
+//
+// Last updated: 2026-06-05
+// B2B: ai.datasquiz.com — enterprise teams, dedicated/shared AI stacks (Flows A/B/C/E/F/G)
+// B2C: apps.datasquiz.com — consumer app marketplace (Flow D)
+// Covers step-by-step user input/experience for every scenario per stack:
+//   A. Operator deploys a dedicated AI node (super_admin tenant) — B2B
+//   B. Operator adds a second AI node (ai3 — same operator, independent stack) — B2B
+//   C. Shared tenant registers and gets deployed — B2B SMB
+//   D. App marketplace — buyer purchases and uses an app — B2C consumer
+//   E. Operator daily workflow (/manage)
+//   F. Tenant daily use (dashboard) — B2B
+//   G. Wipe and recovery
+
+digraph BusinessFlow {
+
+  graph [
+    fontname  = "Helvetica Neue,Helvetica,Arial,sans-serif"
+    fontsize  = 11
+    bgcolor   = "#f8fafc"
+    pad       = 1.0
+    rankdir   = TB
+    splines   = ortho
+    nodesep   = 0.5
+    ranksep   = 0.7
+    label     = "Datasquiz AI Platform — Business Flow (2026-06-04)"
+    labelloc  = t
+    labeljust = c
+  ]
+
+  node [fontname="Helvetica Neue,Helvetica,Arial,sans-serif" fontsize=10 margin="0.18,0.10"]
+  edge [fontname="Helvetica Neue,Helvetica,Arial,sans-serif" fontsize=8 penwidth=1.2]
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // LEGEND
+  // ──────────────────────────────────────────────────────────────────────────
+  subgraph cluster_legend {
+    label="Legend" style=filled fillcolor="#f1f5f9" color="#94a3b8" fontsize=9 rank=same
+
+    L_user  [label="User action"      shape=oval      fillcolor="#dbeafe" color="#2563eb" style=filled fontsize=9]
+    L_sys   [label="System step"      shape=box       fillcolor="#dcfce7" color="#16a34a" style="rounded,filled" fontsize=9]
+    L_dec   [label="Decision"         shape=diamond   fillcolor="#fef9c3" color="#ca8a04" style=filled fontsize=9]
+    L_email [label="Email sent"       shape=note      fillcolor="#fce7f3" color="#9333ea" style=filled fontsize=9]
+    L_gate  [label="Gate / approval"  shape=hexagon   fillcolor="#fff7ed" color="#ea580c" style=filled fontsize=9]
+    L_end   [label="End state"        shape=doubleoctagon fillcolor="#f0fdf4" color="#15803d" style=filled fontsize=9]
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // A. DEDICATED AI NODE — First node (datasquiz, ai2, etc.)
+  // ══════════════════════════════════════════════════════════════════════════
+  subgraph cluster_A {
+    label="A · Dedicated AI Node — First deployment (e.g. ai2.datasquiz.net)"
+    style=filled fillcolor="#f0f9ff" color="#0284c7" fontcolor="#0369a1"
+
+    A1  [label="1. Operator visits\nai.datasquiz.com" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A2  [label="2. Clicks 'Start registration'\nFills: name, org, email\ntenantId, rootDomain\nHosting=Dedicated\nPlan=Enterprise/Custom" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A3  [label="3. Selects services\n(LiteLLM, OpenWebUI, Hermes,\nOllama, MCP, etc.)" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A4  [label="4. Completes hCaptcha\nClicks 'Continue to verification'" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A5  [label="System creates tenant\npending_email_verification\npackage_type=super_admin" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A6  [label="Verification email\nsent to operator" shape=note fillcolor="#fce7f3" color="#9333ea" style=filled]
+    A7  [label="5. Operator clicks\nemail link" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A8  [label="System marks\nemail verified" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A9  [label="6. Stripe checkout\n(or dummy form)" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A10 [label="System sets\nstatus=ready_to_deploy\nSubscription created" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A11 [label="7. Dashboard opens\non 'Bootstrap Server' tab\n(Setup tab locked)" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A12 [label="8. Operator enters\nbridge endpoint URL\n(http://ai2.datasquiz.net:8787)\nOptional: GPU flag" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A13 [label="9. Clicks 'Generate\nbootstrap command'\nSystem issues dqinv_ token" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A14 [label="10. Operator SSHs to EC2\nRuns bootstrap command:\nsudo bash 0-complete-cleanup.sh\n--bootstrap --token dqinv_xxx" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A15 [label="Script 0 runs on AI server\nInstalls bridge, configures paths\nRegisters node → heartbeat sent" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A16 [label="Setup tab unlocks\nautomatically on heartbeat" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A17 [label="11. Operator configures stack:\nLLM providers + API keys\nServices, models, integrations\nClicks 'Save & Request Deployment'" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A18 [label="Job queued for\noperator approval\n(pending_approval)" shape=hexagon fillcolor="#fff7ed" color="#ea580c" style=filled]
+    A19 [label="12. In /manage → Queue:\nOperator selects EBS device\nClicks Approve" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    A20 [label="Scripts 1→2→3→4 run\non AI server via bridge\n(deploy job running)" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A21 [label="T0-T76 tests run\nautomatically (Script 4)" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A22 [label="Bridge callback →\nstatus=deployed\nWeb container rebuilt" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    A23 [label="Dashboard shows\ndeployed stack\nServices tab live" shape=doubleoctagon fillcolor="#f0fdf4" color="#15803d" style=filled]
+
+    A1->A2->A3->A4->A5->A6->A7->A8->A9->A10->A11->A12->A13->A14->A15->A16->A17->A18->A19->A20->A21->A22->A23
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // B. SECOND NODE — Same operator, independent stack (ai3)
+  // ══════════════════════════════════════════════════════════════════════════
+  subgraph cluster_B {
+    label="B · Second AI Node — Independent stack (e.g. ai3.datasquiz.net)"
+    style=filled fillcolor="#f0fdf4" color="#16a34a" fontcolor="#15803d"
+
+    B1  [label="1. Operator visits shopfront\nRegisters AGAIN:\nemail=datasquiz-ai3@datasquiz.net\ntenantId='datasquiz' (already exists)\nrootDomain='ai3.datasquiz.net'" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    B2  [label="System detects conflict:\ntenantId 'datasquiz' taken\nDerives new ID from domain:\ntenant_id = 'ai3'" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    B3  [label="New tenant created:\ntenant_id='ai3'\npackage_type=super_admin\nown EBS, own config" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    B4  [label="Verification email\nsent to ai3 admin email" shape=note fillcolor="#fce7f3" color="#9333ea" style=filled]
+    B5  [label="2. Operator verifies email\nCompletes payment" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    B6  [label="Dashboard for tenant 'ai3'\nopens on Bootstrap tab\n(independent from datasquiz)" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    B7  [label="3. Generate bootstrap command\nfor ai3.datasquiz.net\nRun on the EC2 instance" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    B8  [label="4. Configure + Deploy\n(same wizard as Flow A)\nOwn LLM keys, own models\nOwn service selection" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    B9  [label="Tenant 'ai3' deployed\nIndependent from ai2\n/manage shows both nodes\nApps can use ai3 as fallback" shape=doubleoctagon fillcolor="#f0fdf4" color="#15803d" style=filled]
+
+    B1->B2->B3->B4->B5->B6->B7->B8->B9
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // C. SHARED TENANT — Customer registers, deploys to operator's hardware
+  // ══════════════════════════════════════════════════════════════════════════
+  subgraph cluster_C {
+    label="C · Shared Tenant — Customer deployment on operator hardware"
+    style=filled fillcolor="#fef9c3" color="#ca8a04" fontcolor="#92400e"
+
+    C1  [label="1. Customer visits\nai.datasquiz.com shopfront" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    C2  [label="2. Selects On-demand plan\n(shared hardware, no server needed)\nFills registration form" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    C3  [label="System checks:\nshared-tenancy default active?\nNode eligible for package/capacity?\n(operator/user/package policy may influence)\nDefault switch triggers Apps sync\nand old-node migration advisory" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    C4  [label="No eligible placement default →\nShared packages disabled\nActive non-default nodes can still serve Apps routing" shape=box fillcolor="#fee2e2" color="#dc2626" style="rounded,filled"]
+    C5  [label="Verification email\nsent to customer" shape=note fillcolor="#fce7f3" color="#9333ea" style=filled]
+    C6  [label="3. Customer clicks\nverification link" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    C7  [label="4. Stripe checkout\n(pay for shared plan)" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    C8  [label="5. Configures stack\nin Setup wizard\nSaves template" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    C9  [label="Deploy job queued\nfor super-tenant approval" shape=hexagon fillcolor="#fff7ed" color="#ea580c" style=filled]
+    C10 [label="Super-tenant admin\nOperator Admin tab:\nreviews queue + live child jobs\nPre-approve routing simulation:\n  node heartbeat + memory/disk\n  GPU or external provider fallback\nDQ_STAGE/DQ_CHECK stream\nT74 startup heartbeat evidence\napproves or reruns Script 4\n(no /manage required)" shape=hexagon fillcolor="#fff7ed" color="#ea580c" style=filled]
+    C11 [label="Scripts run on shared\nhardware — shared GPU/memory\nOWN containers: OpenWebUI\nSHARED: LiteLLM, Ollama, Qdrant" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    C12 [label="Customer dashboard live\nSubdomain: tenant.ai.datasquiz.net\nOpenWebUI, LiteLLM, credentials" shape=doubleoctagon fillcolor="#f0fdf4" color="#15803d" style=filled]
+
+    C1->C2->C3
+    C3->C4 [label="No" color="#dc2626"]
+    C3->C5 [label="Yes"]
+    C5->C6->C7->C8->C9->C10->C11->C12
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // D. APP MARKETPLACE — Buyer purchases and uses an app
+  // ══════════════════════════════════════════════════════════════════════════
+  subgraph cluster_D {
+    label="D · App Marketplace — B2C Consumer: Jon / Sarah purchase and use\napps.datasquiz.com  →  {tenant}.apps.datasquiz.net"
+    style=filled fillcolor="#f5f3ff" color="#7c3aed" fontcolor="#5b21b6"
+
+    D0  [label="0. Buyer visits mobile catalog\napps.datasquiz.com\nSees plain-language app cards\nand a clear cart" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    D0A [label="1. Opens Preview\nPOST /api/preview/:appSlug\n(no account, rate-limited)\nModal shows sample, safety notes,\nand what the app helps with" shape=box fillcolor="#ede9fe" color="#7c3aed" style="rounded,filled"]
+    D0B [label="2. Tests app in sandbox\nTry a short prompt / sample task\nNo purchase required\nAI fallback shown if membership is required" shape=box fillcolor="#ede9fe" color="#7c3aed" style="rounded,filled"]
+    D1  [label="3. Adds app to cart\nPreview and catalog use same\ncart API/local state\nCart visible on mobile" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    D2  [label="4. Reviews checkout\nApp, price, audience rating,\nquota, renewal date, portal promise" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    D3  [label="5. Registers / logs in\nEmail, password\nCustomer portal account created" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    D4  [label="Age gate check\nvs app rating\n(13+ / 16+ / 18+)" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    D5  [label="Blocked\nAge gate\nfails" shape=box fillcolor="#fee2e2" color="#dc2626" style="rounded,filled"]
+    D6  [label="6. Stripe checkout\nMonthly subscription\nper-app pricing\ncreditCostPerGeneration set" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    D7  [label="System provisions\ntenant portal\ndqap_ API key issued\nquotaByApp initialized" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    D8  [label="Welcome email\nwith portal URL + key" shape=note fillcolor="#fce7f3" color="#9333ea" style=filled]
+    D9  [label="7. Tenant uses app\n{tenant}.apps.datasquiz.net\nGenerate story / content" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    D10 [label="Request → apps server\nReads app.preferredModelTag → X-Preferred-Model header\nReads app.modelSizeClass   → X-Model-Tier header (shipped)\nTarget: Web /api/apps/v1 gateway first\nGateway: prefers matching-tier AI node (ARCH-WEB-05)\nPriority: HIGH(G5) · MEDIUM(G4DN) · LOW(T3)\nFallback: round-robin → standalone providers\nplatform_activity_log: tenant · node · latency · fallback" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    D11 [label="Quota deducted\nquotaByApp[appSlug].used++\n402 when limit reached" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    D12 [label="App in use\nJon: {jon}.apps.datasquiz.net [apps 1,2]\nSarah: {sarah}.apps.datasquiz.net [apps 1,2,3]\nMonthly billing cycle" shape=doubleoctagon fillcolor="#f0fdf4" color="#15803d" style=filled]
+    D13 [label="Quota exceeded\n402 → renewal CTA\nAdmin quota-grant resets" shape=box fillcolor="#fee2e2" color="#dc2626" style="rounded,filled"]
+
+    D0->D0A->D0B->D1
+    D1->D2->D3->D4
+    D4->D5 [label="Fail" color="#dc2626"]
+    D4->D6 [label="Pass"]
+    D6->D7->D8->D9->D10->D11
+    D11->D12 [label="within limit"]
+    D11->D13 [label="exceeded" color="#dc2626"]
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // E. OPERATOR DAILY — /manage workflow
+  // ══════════════════════════════════════════════════════════════════════════
+  subgraph cluster_E {
+    label="E · Operator Daily Workflow (/manage)"
+    style=filled fillcolor="#fff7ed" color="#ea580c" fontcolor="#9a3412"
+
+    E1  [label="Operator logs in\nai.datasquiz.com/manage\ndqcp_ token" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    E2  [label="Overview tab\nKPI strip: active tenants\nfailed jobs, offline nodes\noverdue invoices" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    E3  [label="Queue tab\nPending approvals?" shape=diamond fillcolor="#fef9c3" color="#ca8a04" style=filled]
+    E4  [label="Approves deploy:\nSelects EBS device\nPre-approve routing simulation\nblocks risky model route\nClicks Approve" shape=hexagon fillcolor="#fff7ed" color="#ea580c" style=filled]
+    E5  [label="Monitoring tab\nLive deployment stream\nDQ_CHECK test progress\nT74 channel heartbeat evidence\nPlatform activity log" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    E6  [label="Test Suite History\nArchived results per tenant\nProgress bar + failed checks" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    E7  [label="Infrastructure tab\nAI Tenants pane:\n  set default node\n  old default → no heartbeat expected\n  shared tenants → migration advisory\nLinked Servers pane\nControl Plane pane" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    E8  [label="Issues tab\nRisk triage:\ndegraded, failed, offline\noverdue invoices" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    E9  [label="Credentials tab\nPlatform API tokens\nAdmin key rotation\nAudit log" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+
+    E1->E2->E3
+    E3->E4 [label="Pending"]
+    E3->E5 [label="None"]
+    E4->E5
+    E5->E6->E7->E8->E9
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // F. TENANT DAILY — Dashboard use
+  // ══════════════════════════════════════════════════════════════════════════
+  subgraph cluster_F {
+    label="F · Tenant Daily Use (dashboard)"
+    style=filled fillcolor="#ecfdf5" color="#059669" fontcolor="#065f46"
+
+    F1  [label="Tenant logs in\ntenant.ai.datasquiz.net/dashboard\nvia access link or session" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    F2  [label="Overview tab\nServices: running/health\nCredentials access\nMonitoring shortcut" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    F3  [label="Services tab\nPer-service status pills\nOnly selected services shown\nRestart via Actions" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    F4  [label="Monitoring tab\nDeploy event log\nStack activity (Caddy routes)\nPost-deploy test report" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    F5  [label="Actions tab\nGroups: Configuration\nIngestion (if enabled)\nHealth, Models, Operations\nSecurity" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    F6  [label="Credentials tab\nOTP-gated reveal\nPer-service passwords\nRotate via Actions" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    F7  [label="Setup tab (Configure)\nWizard pre-filled from\nlast template\nRedeploy if needed" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    F8  [label="Operator Admin tab\n(IS_SERVER_ADMIN only)\nMission Control:\nManaged tenants, approvals" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+
+    F1->F2->F3->F4->F5->F6->F7->F8
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // G. WIPE & RECOVERY
+  // ══════════════════════════════════════════════════════════════════════════
+  subgraph cluster_G {
+    label="G · Wipe and Recovery"
+    style=filled fillcolor="#fef2f2" color="#dc2626" fontcolor="#991b1b"
+
+    G1  [label="Operator in /manage\nTenants tab → Full Reset" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    G2  [label="Confirm: type tenant slug\nDouble-confirm dangerous op" shape=hexagon fillcolor="#fff7ed" color="#ea580c" style=filled]
+    G3  [label="Bridge dispatched:\nwipe_clean job → AI server\nStops containers\nUnmounts EBS, clears /mnt/{tenant}\n(DEDICATED tenants — path is correct)" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    G3s [label="CONFIRMED GAP — SHARED-WIPE-PATH-01 (2026-07-18):\nfor a SHARED tenant, real data lives at\n/mnt/{superTenant}/{tenant}, not /mnt/{tenant} —\nScript 0 finds nothing there, reports FALSE success,\nleaves container/data/Caddy route behind.\nFix designed, not yet applied. See TODO.md + TESTING.md\nDUAL-LAYER-TRUTH-01: verify manually via SSH until fixed." shape=note fillcolor="#fef2f2" color="#dc2626" style=filled]
+    G4  [label="DB cascade purge:\ntenant_services, jobs\nverification tokens\nsubscriptions, quota policies" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    G5  [label="Caddy routes removed\nfor that tenant's subdomains\n(dedicated only — see G3s for shared gap)" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    G6  [label="Control plane stays up\nPostgres on /mnt/portal untouched\nOther tenants unaffected" shape=box fillcolor="#dcfce7" color="#16a34a" style="rounded,filled"]
+    G7  [label="Recovery:\nRe-register via shopfront\nNew email verification\nRe-deploy from wizard" shape=oval fillcolor="#dbeafe" color="#2563eb" style=filled]
+    G8  [label="Tenant live again\nFresh EBS, fresh config\nNew credentials" shape=doubleoctagon fillcolor="#f0fdf4" color="#15803d" style=filled]
+
+    G1->G2->G3->G4->G5->G6->G7->G8
+    G3->G3s [style=dashed]
+  }
+
+}
